@@ -29,6 +29,8 @@ class WebViewController: UIViewController, WKNavigationDelegate, WKScriptMessage
         config.userContentController.add(self, name: "oauthAuth")
         // Local notifications bridge — web app calls window.webkit.messageHandlers.notifications.postMessage(...)
         config.userContentController.add(self, name: "notifications")
+        // Native audio bridge — web player reports playback state via window.webkit.messageHandlers.audioBridge.postMessage(...)
+        config.userContentController.add(self, name: "audioBridge")
 
         webView = WKWebView(frame: .zero, configuration: config)
         webView.navigationDelegate = self
@@ -40,6 +42,7 @@ class WebViewController: UIViewController, WKNavigationDelegate, WKScriptMessage
             StoreKitManager.shared.attach(webView: webView)
         }
         NotificationManager.shared.attach(webView: webView)
+        AudioBridgeManager.shared.attach(webView: webView)
     }
 
     override func viewDidAppear(_ animated: Bool) {
@@ -61,6 +64,8 @@ class WebViewController: UIViewController, WKNavigationDelegate, WKScriptMessage
             AppleAuthManager.shared.handleJSMessage(body)
         } else if message.name == "notifications" {
             NotificationManager.shared.handleJSMessage(body)
+        } else if message.name == "audioBridge" {
+            AudioBridgeManager.shared.handleJSMessage(body)
         } else if message.name == "oauthAuth" {
             let provider = body["provider"] as? String ?? "google"
             if webAuthManager == nil {
