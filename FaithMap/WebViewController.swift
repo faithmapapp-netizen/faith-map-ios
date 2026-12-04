@@ -13,6 +13,15 @@ class WebViewController: UIViewController, WKNavigationDelegate, WKScriptMessage
 
     override func loadView() {
         let config = WKWebViewConfiguration()
+        // App-bound domains (Build 14): Info.plist's WKAppBoundDomains lists
+        // the hosts this web view may navigate to (the app itself, its audio
+        // CDN, the Firebase auth handler, and Stripe checkout/portal, which
+        // the web app reaches by in-page navigation). Opting into the limit
+        // is what unlocks service workers in WKWebView — the web app's
+        // offline reading (cached shell + per-track scripture) depends on
+        // one. External link taps keep routing to Safari in
+        // decidePolicyFor below, exactly as before.
+        config.limitsNavigationsToAppBoundDomains = true
         config.allowsInlineMediaPlayback = true
         config.mediaTypesRequiringUserActionForPlayback = []
 

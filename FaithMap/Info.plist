@@ -19,7 +19,16 @@
 	<key>CFBundleShortVersionString</key>
 	<string>1.0.1</string>
 	<key>CFBundleVersion</key>
-	<string>13</string>
+	<string>14</string>
+	<key>WKAppBoundDomains</key>
+	<array>
+		<string>havenmedia.app</string>
+		<string>www.havenmedia.app</string>
+		<string>audio.havenmedia.app</string>
+		<string>faith-map-ec499.firebaseapp.com</string>
+		<string>checkout.stripe.com</string>
+		<string>billing.stripe.com</string>
+	</array>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>audio</string>
