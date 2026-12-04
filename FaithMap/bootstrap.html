@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="refresh" content="0; url=https://havenmedia.app/?view=learn">
+<title>Faith Map</title>
+<style>
+  html, body { margin: 0; padding: 0; height: 100%; background: #1A4C79; }
+  body { display: flex; align-items: center; justify-content: center; font-family: Georgia, 'Times New Roman', serif; }
+  .mark { text-align: center; color: #ffffff; }
+  .mark h1 { font-size: 34px; font-weight: 600; letter-spacing: 0.04em; margin: 0; }
+  .mark p { font-size: 16px; font-style: italic; color: rgba(255,255,255,0.85); margin: 10px 0 0; }
+</style>
+<script>
+  // Hop to the app as a client-side navigation. Unlike the shell's
+  // native loadRequest — which a service worker cannot intercept in
+  // WKWebView — a navigation initiated from an existing page is one
+  // the worker can serve from the offline cache.
+  location.replace("https://havenmedia.app/?view=learn");
+</script>
+</head>
+<body>
+  <div class="mark">
+    <h1>Faith Map</h1>
+    <p>Your faith is beautiful.</p>
+  </div>
+</body>
+</html>
