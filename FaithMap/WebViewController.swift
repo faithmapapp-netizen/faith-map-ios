@@ -89,7 +89,10 @@ class WebViewController: UIViewController, WKNavigationDelegate, WKScriptMessage
         // Build 12 — poster launch hold (cold start only, see showLaunchSplash).
         showLaunchSplash()
         // The web view loads underneath the splash — the hold never delays it.
-        webView.load(URLRequest(url: appURL))
+        // Build 15 — the load goes through the bundled bootstrap page,
+        // whose client-side hop is what the service worker can serve
+        // offline (see loadBootstrap).
+        loadBootstrap()
     }
 
     // MARK: - Launch poster hold (Build 12)
@@ -163,25 +166,133 @@ class WebViewController: UIViewController, WKNavigationDelegate, WKScriptMessage
         }
     }
 
+    // MARK: - Bootstrap hop + offline safety net (Build 15)
+
+    /// Cold start loads the bundled bootstrap page, which immediately
+    /// hops to the app URL with a client-side location.replace.
+    /// WKWebView does not let a service worker intercept the shell's own
+    /// native loadRequest: Build 14's airplane-mode test showed the
+    /// worker alive in-page (Profile showed real offline cache sizes)
+    /// yet the cold start still landed on WebKit's error page, because
+    /// the first document always went to the network. A navigation
+    /// initiated from an existing page is the kind a service worker can
+    /// serve, so the first document is a local file and the app URL is
+    /// only ever reached through the hop. The poster overlay covers it.
+    private func loadBootstrap() {
+        if let bootstrapURL = Bundle.main.url(forResource: "bootstrap", withExtension: "html") {
+            webView.loadFileURL(bootstrapURL, allowingReadAccessTo: bootstrapURL.deletingLastPathComponent())
+        } else {
+            // Bootstrap missing from the bundle (should never happen):
+            // fall back to the direct load rather than a dead screen.
+            webView.load(URLRequest(url: appURL))
+        }
+    }
+
+    private var offlineOverlay: UIView?
+
+    /// Shown when the app-URL load itself fails — an offline cold start
+    /// the service worker could not serve. A friendly native state with
+    /// a retry, instead of WebKit's black "This page couldn't load"
+    /// page. Cleared by any successful load (didFinish), so it can
+    /// never trap the user.
+    private func showOfflineOverlay() {
+        guard offlineOverlay == nil else { return }
+        let overlay = UIView(frame: webView.bounds)
+        overlay.backgroundColor = UIColor(red: 26.0 / 255.0, green: 76.0 / 255.0, blue: 121.0 / 255.0, alpha: 1.0)
+
+        let label = UILabel()
+        label.text = "No connection. Reconnect and tap Try again to open Faith Map."
+        label.textColor = .white
+        label.font = UIFont.systemFont(ofSize: 17, weight: .medium)
+        label.textAlignment = .center
+        label.numberOfLines = 0
+        label.translatesAutoresizingMaskIntoConstraints = false
+
+        let button = UIButton(type: .system)
+        button.setTitle("Try again", for: .normal)
+        button.setTitleColor(UIColor(red: 26.0 / 255.0, green: 76.0 / 255.0, blue: 121.0 / 255.0, alpha: 1.0), for: .normal)
+        button.titleLabel?.font = UIFont.systemFont(ofSize: 17, weight: .semibold)
+        button.backgroundColor = .white
+        button.layer.cornerRadius = 10
+        button.translatesAutoresizingMaskIntoConstraints = false
+        button.addTarget(self, action: #selector(retryFromOfflineOverlay), for: .touchUpInside)
+
+        overlay.addSubview(label)
+        overlay.addSubview(button)
+        overlay.translatesAutoresizingMaskIntoConstraints = false
+        webView.addSubview(overlay)
+        NSLayoutConstraint.activate([
+            overlay.leadingAnchor.constraint(equalTo: webView.leadingAnchor),
+            overlay.trailingAnchor.constraint(equalTo: webView.trailingAnchor),
+            overlay.topAnchor.constraint(equalTo: webView.topAnchor),
+            overlay.bottomAnchor.constraint(equalTo: webView.bottomAnchor),
+            label.centerXAnchor.constraint(equalTo: overlay.centerXAnchor),
+            label.centerYAnchor.constraint(equalTo: overlay.centerYAnchor, constant: -36),
+            label.leadingAnchor.constraint(equalTo: overlay.leadingAnchor, constant: 32),
+            label.trailingAnchor.constraint(equalTo: overlay.trailingAnchor, constant: -32),
+            button.centerXAnchor.constraint(equalTo: overlay.centerXAnchor),
+            button.topAnchor.constraint(equalTo: label.bottomAnchor, constant: 20),
+            button.widthAnchor.constraint(equalToConstant: 180),
+            button.heightAnchor.constraint(equalToConstant: 48)
+        ])
+        offlineOverlay = overlay
+    }
+
+    private func hideOfflineOverlay() {
+        offlineOverlay?.removeFromSuperview()
+        offlineOverlay = nil
+    }
+
+    @objc private func retryFromOfflineOverlay() {
+        hideOfflineOverlay()
+        loadBootstrap()
+    }
+
+    /// True when a failed navigation was the app-URL load itself (the
+    /// bootstrap hop's target), as opposed to a later in-app request.
+    private func isAppURLFailure(_ error: Error) -> Bool {
+        let failing = (error as NSError).userInfo[NSURLErrorFailingURLStringErrorKey] as? String
+        guard let failingURL = failing.flatMap({ URL(string: $0) }) else { return false }
+        return failingURL.host == appURL.host
+            && (failingURL.query?.contains("view=learn") ?? false)
+    }
+
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         splashLoadFinished = true
         dismissLaunchSplashIfReady()
+        // Any successful load clears the offline safety net.
+        hideOfflineOverlay()
     }
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
         // A failed first load also ends the wait (the 3s minimum still applies);
-        // the user then sees the web view's own state instead of the poster.
+        // the user then sees the web view's own state instead of the poster —
+        // or, when the app load itself failed, the offline overlay.
         splashLoadFinished = true
         dismissLaunchSplashIfReady()
+        if isAppURLFailure(error) {
+            showOfflineOverlay()
+        }
     }
 
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
         splashLoadFinished = true
         dismissLaunchSplashIfReady()
+        if isAppURLFailure(error) {
+            showOfflineOverlay()
+        }
     }
 
     // Keep navigation inside the app for faith-map domains; open externals in Safari
     func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+        // Build 15 bootstrap: the bundled file page is loaded from disk;
+        // file URLs have no host, so allow them explicitly before the
+        // host checks below. Its hop target (havenmedia.app) is allowed
+        // by the host check as before.
+        if let url = navigationAction.request.url, url.isFileURL {
+            decisionHandler(.allow)
+            return
+        }
         if let url = navigationAction.request.url, let host = url.host {
             if host.contains("havenmedia.app") || host.contains("havenmedia.workers.dev") {
                 decisionHandler(.allow)
