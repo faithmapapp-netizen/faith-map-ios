@@ -12,4 +12,15 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         window.makeKeyAndVisible()
         self.window = window
     }
+
+    // Review-prompt bookkeeping (ReviewManager): the shell counts
+    // app opens and remembers background stints so the prompt can
+    // fire at a calm moment after ~3 opens, once.
+    func sceneDidBecomeActive(_ scene: UIScene) {
+        ReviewManager.shared.sceneDidBecomeActive()
+    }
+
+    func sceneDidEnterBackground(_ scene: UIScene) {
+        ReviewManager.shared.sceneDidEnterBackground()
+    }
 }
