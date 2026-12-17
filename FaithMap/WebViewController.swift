@@ -314,6 +314,19 @@ class WebViewController: UIViewController, WKNavigationDelegate, WKScriptMessage
             decisionHandler(.allow)
             return
         }
+        // Web-initiated Safari hand-off: the Qibla compass (and any future
+        // surface) marks a havenmedia.app link with ?out=safari when the
+        // destination must open in Safari instead of inside the shell —
+        // e.g. the live compass, which WKWebView cannot sensor-feed.
+        if let url = navigationAction.request.url,
+           url.host?.contains("havenmedia.app") == true,
+           navigationAction.navigationType == .linkActivated,
+           URLComponents(url: url, resolvingAgainstBaseURL: false)?
+               .queryItems?.contains(where: { $0.name == "out" && $0.value == "safari" }) == true {
+            UIApplication.shared.open(url)
+            decisionHandler(.cancel)
+            return
+        }
         if let url = navigationAction.request.url, let host = url.host {
             if host.contains("havenmedia.app") || host.contains("havenmedia.workers.dev") {
                 decisionHandler(.allow)
