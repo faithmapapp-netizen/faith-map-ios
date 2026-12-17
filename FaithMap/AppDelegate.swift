@@ -3,12 +3,14 @@ import UIKit
 @main
 class AppDelegate: UIResponder, UIApplicationDelegate {
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
-        // Native audio package (1.0.1): prepare the system side of
-        // chapter narration before the web view loads — spoken-word
-        // playback session + lock-screen / CarPlay remote commands,
-        // both bridged to the web player by AudioBridgeManager.
-        AudioBridgeManager.shared.configureAudioSession()
-        AudioBridgeManager.shared.configureRemoteCommands()
+        // Native audio: NOTHING is configured at launch. The 1.0.1
+        // shell activated the .playback AVAudioSession here, which
+        // seized audio focus on open — opening Faith Map stopped
+        // Spotify, cut in-call audio, and claimed Now Playing with
+        // nothing playing (owner report, 2026-12-17).
+        // AudioBridgeManager now activates the session (and registers
+        // remote commands) only when the web player reports actual
+        // playback, and releases it on pause / stop / clear.
         return true
     }
 

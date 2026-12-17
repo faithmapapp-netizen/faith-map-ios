@@ -27,43 +27,88 @@ import WebKit
 ///     lock screen / CarPlay show the chapter with an accurate elapsed
 ///     time and rate.
 ///
-/// The AVAudioSession is configured for spoken-word playback at app
-/// launch (AppDelegate), which is also what lets narration keep playing
-/// with the screen locked (UIBackgroundModes: audio in Info.plist).
+/// The AVAudioSession is activated ON DEMAND only — when the web
+/// player reports it is actually playing — and released again on
+/// pause / stop / clear. The 1.0.1 shell activated a .playback
+/// session at app launch, which seized audio focus on open: opening
+/// Faith Map stopped other apps' audio (Spotify) and cut in-call
+/// audio, and the app claimed Now Playing with nothing playing
+/// (owner report, 2026-12-17). Background playback while listening
+/// is unaffected: once activated, the .playback category plus
+/// UIBackgroundModes: audio (Info.plist) keep narration playing
+/// with the screen locked, exactly as Build 13 intended.
 class AudioBridgeManager: NSObject {
     static let shared = AudioBridgeManager()
 
     private weak var webView: WKWebView?
     private var commandTokens: [Any] = []
     private var commandsConfigured = false
+    private var sessionActive = false
 
     func attach(webView: WKWebView) {
         self.webView = webView
     }
 
-    // MARK: - Audio session
+    override init() {
+        super.init()
+        // The system deactivates the session itself when an
+        // interruption (e.g. a phone call) begins. Forget our active
+        // flag then, so the next 'playing' report from the web player
+        // re-activates cleanly instead of being skipped as redundant.
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(handleInterruption(_:)),
+            name: AVAudioSession.interruptionNotification,
+            object: AVAudioSession.sharedInstance()
+        )
+    }
 
-    /// Configure the shared audio session for spoken-word narration and
-    /// activate it. Called once at app launch so the category is in
-    /// place before the web view loads; the web player owns the audio
-    /// element — this only prepares the system side (background
-    /// playback, lock-screen / CarPlay routing).
-    func configureAudioSession() {
+    @objc private func handleInterruption(_ notification: Notification) {
+        sessionActive = false
+    }
+
+    // MARK: - Audio session (on-demand only)
+
+    /// Activate the shared session for spoken-word narration. Called
+    /// ONLY when the web player reports actual playback (see
+    /// handleJSMessage) — never at launch. Activating a .playback
+    /// session interrupts whatever else is playing, which is correct
+    /// the moment the user taps Listen and wrong at every other time.
+    func activateAudioSession() {
+        guard !sessionActive else { return }
         let session = AVAudioSession.sharedInstance()
         do {
             try session.setCategory(.playback, mode: .spokenAudio)
             try session.setActive(true)
+            sessionActive = true
         } catch {
-            print("[AudioBridge] AVAudioSession setup failed: \(error)")
+            print("[AudioBridge] AVAudioSession activation failed: \(error)")
         }
+    }
+
+    /// Release the shared session when playback is no longer running
+    /// (paused, stopped, finished, or the player unmounted).
+    /// .notifyOthersOnDeactivation lets an interrupted app (e.g.
+    /// Spotify) resume, and the app stops claiming the system player.
+    func deactivateAudioSession() {
+        guard sessionActive else { return }
+        do {
+            try AVAudioSession.sharedInstance().setActive(false, options: [.notifyOthersOnDeactivation])
+        } catch {
+            print("[AudioBridge] AVAudioSession deactivation failed: \(error)")
+        }
+        sessionActive = false
     }
 
     // MARK: - Remote commands (native -> web)
 
     /// Register lock-screen / headphone / CarPlay transport commands.
-    /// Each command is forwarded into the web view; nothing here touches
-    /// playback directly, so the web player's play() stays the single
-    /// authorized route.
+    /// Called lazily on the first actual playback report, NOT at
+    /// launch: an app with enabled remote commands is a Now Playing
+    /// claimant, and nothing should claim the system player before
+    /// the user has listened to anything. Each command is forwarded
+    /// into the web view; nothing here touches playback directly, so
+    /// the web player's play() stays the single authorized route.
     func configureRemoteCommands() {
         guard !commandsConfigured else { return }
         commandsConfigured = true
@@ -106,8 +151,23 @@ class AudioBridgeManager: NSObject {
         guard let action = body["action"] as? String else { return }
         switch action {
         case "state":
+            // The web player's status is the session's source of
+            // truth ('idle' | 'playing' | 'paused'; it posts on every
+            // status and entry change, including the idle report at
+            // mount — which must leave the session untouched).
+            let isPlaying = (body["isPlaying"] as? Bool) ?? false
+            if isPlaying {
+                configureRemoteCommands()
+                activateAudioSession()
+            } else {
+                // Paused or idle = not listening: release the session
+                // so other audio is free again. Resuming re-enters
+                // through the 'playing' report above.
+                deactivateAudioSession()
+            }
             updateNowPlaying(body)
         case "clear":
+            deactivateAudioSession()
             MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
         default:
             break
