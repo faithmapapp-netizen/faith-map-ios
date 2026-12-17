@@ -85,6 +85,8 @@
 			</array>
 		</dict>
 	</array>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Your location is used to calculate prayer times and the direction of the Qibla</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Faith Map uses your camera only when you choose to take a profile photo.</string>
 	<key>NSPhotoLibraryUsageDescription</key>

@@ -42,6 +42,19 @@ class WebViewController: UIViewController, WKNavigationDelegate, WKScriptMessage
         config.userContentController.add(self, name: "audioBridge")
         // Review prompt bridge — web app signals calm moments via window.webkit.messageHandlers.review.postMessage(...)
         config.userContentController.add(self, name: "review")
+        // Qibla compass bridge (Build 18) — the web compass calls
+        // window.FaithMapNative.startHeading()/stopHeading() directly
+        // (feature-detected function calls, not postMessage), so a
+        // document-start user script defines those functions and
+        // forwards them to this handler; HeadingManager replies with
+        // 'faith-map-heading' events. See HeadingManager.swift.
+        config.userContentController.add(self, name: "heading")
+        let headingBridgeScript = WKUserScript(source: """
+            window.FaithMapNative = window.FaithMapNative || {};
+            window.FaithMapNative.startHeading = function() { window.webkit.messageHandlers.heading.postMessage({action: 'startHeading'}); };
+            window.FaithMapNative.stopHeading = function() { window.webkit.messageHandlers.heading.postMessage({action: 'stopHeading'}); };
+            """, injectionTime: .atDocumentStart, forMainFrameOnly: true)
+        config.userContentController.addUserScript(headingBridgeScript)
 
         webView = WKWebView(frame: .zero, configuration: config)
         webView.navigationDelegate = self
@@ -55,6 +68,7 @@ class WebViewController: UIViewController, WKNavigationDelegate, WKScriptMessage
         NotificationManager.shared.attach(webView: webView)
         AudioBridgeManager.shared.attach(webView: webView)
         ReviewManager.shared.attach(webView: webView)
+        HeadingManager.shared.attach(webView: webView)
     }
 
     override func viewDidAppear(_ animated: Bool) {
@@ -80,6 +94,8 @@ class WebViewController: UIViewController, WKNavigationDelegate, WKScriptMessage
             AudioBridgeManager.shared.handleJSMessage(body)
         } else if message.name == "review" {
             ReviewManager.shared.handleJSMessage(body)
+        } else if message.name == "heading" {
+            HeadingManager.shared.handleJSMessage(body)
         } else if message.name == "oauthAuth" {
             let provider = body["provider"] as? String ?? "google"
             if webAuthManager == nil {
