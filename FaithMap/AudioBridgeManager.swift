@@ -37,6 +37,21 @@ import WebKit
 /// is unaffected: once activated, the .playback category plus
 /// UIBackgroundModes: audio (Info.plist) keep narration playing
 /// with the screen locked, exactly as Build 13 intended.
+///
+/// The session's RESTING category is .ambient, configured at
+/// attach time WITHOUT activating the session. That half matters
+/// as much as the on-demand activation: the web layer plays the
+/// wooden-bead tap sound (app/sounds.ts — a global click listener
+/// fires an HTMLAudioElement on every interactive tap, tab bar
+/// included), and WKWebView activates the shared session whenever
+/// web audio starts. Left at its default .soloAmbient category,
+/// the first tap after launch activated a NON-mixable session and
+/// iOS stopped other apps' audio (owner report, 2026-12-17:
+/// Spotify survived app open on the Build 17 fix but died on the
+/// first tab tap). .ambient mixes with other apps' audio, so UI
+/// sounds coexist with Spotify; only a 'playing' report from the
+/// narration player promotes the session to .playback, and
+/// pause / stop / clear / interruption demote it back to .ambient.
 class AudioBridgeManager: NSObject {
     static let shared = AudioBridgeManager()
 
@@ -47,6 +62,7 @@ class AudioBridgeManager: NSObject {
 
     func attach(webView: WKWebView) {
         self.webView = webView
+        configureIdleAudioSession()
     }
 
     override init() {
@@ -65,9 +81,29 @@ class AudioBridgeManager: NSObject {
 
     @objc private func handleInterruption(_ notification: Notification) {
         sessionActive = false
+        // The system deactivated the session when the interruption
+        // began; leave the resting category mixable behind it so a
+        // later UI sound doesn't re-seize focus under .playback.
+        configureIdleAudioSession()
     }
 
     // MARK: - Audio session (on-demand only)
+
+    /// Put the shared session in its resting state: .ambient
+    /// category, NOT activated. Setting a category alone never
+    /// interrupts anyone — activation is what seizes focus, and
+    /// activation stays reserved for narration playback. .ambient
+    /// is mixable, so when WKWebView activates the session for a
+    /// UI sound (the wooden-bead tap), other apps' audio keeps
+    /// playing underneath it.
+    func configureIdleAudioSession() {
+        guard !sessionActive else { return }
+        do {
+            try AVAudioSession.sharedInstance().setCategory(.ambient)
+        } catch {
+            print("[AudioBridge] idle AVAudioSession category failed: \(error)")
+        }
+    }
 
     /// Activate the shared session for spoken-word narration. Called
     /// ONLY when the web player reports actual playback (see
@@ -98,6 +134,10 @@ class AudioBridgeManager: NSObject {
             print("[AudioBridge] AVAudioSession deactivation failed: \(error)")
         }
         sessionActive = false
+        // Demote back to the mixable resting category, so the next
+        // UI sound (or any later web audio) activates a session
+        // that coexists with other apps instead of stopping them.
+        configureIdleAudioSession()
     }
 
     // MARK: - Remote commands (native -> web)
