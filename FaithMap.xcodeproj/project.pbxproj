@@ -19,6 +19,17 @@
         1A2B3C4D5E6F0004 = { isa = PBXBuildFile; fileRef = 1A2B3C4D5E6F0014; };
 		1A2B3C4D5E6F0005 = { isa = PBXBuildFile; fileRef = 1A2B3C4D5E6F0015; };
 			1A2B3C4D5E6F0010 /* bootstrap.html in Resources */ = { isa = PBXBuildFile; fileRef = 1A2B3C4D5E6F0023 /* bootstrap.html */; };
+		1A2B3C4D5E6F0080 /* ach-book.wav in Resources */ = { isa = PBXBuildFile; fileRef = 1A2B3C4D5E6F0070 /* ach-book.wav */; };
+		1A2B3C4D5E6F0081 /* ach-chapter.wav in Resources */ = { isa = PBXBuildFile; fileRef = 1A2B3C4D5E6F0071 /* ach-chapter.wav */; };
+		1A2B3C4D5E6F0082 /* ach-daily.wav in Resources */ = { isa = PBXBuildFile; fileRef = 1A2B3C4D5E6F0072 /* ach-daily.wav */; };
+		1A2B3C4D5E6F0083 /* ach-first.wav in Resources */ = { isa = PBXBuildFile; fileRef = 1A2B3C4D5E6F0073 /* ach-first.wav */; };
+		1A2B3C4D5E6F0084 /* ach-levelup.wav in Resources */ = { isa = PBXBuildFile; fileRef = 1A2B3C4D5E6F0074 /* ach-levelup.wav */; };
+		1A2B3C4D5E6F0085 /* ach-quiz-perfect.wav in Resources */ = { isa = PBXBuildFile; fileRef = 1A2B3C4D5E6F0075 /* ach-quiz-perfect.wav */; };
+		1A2B3C4D5E6F0086 /* ach-streak.wav in Resources */ = { isa = PBXBuildFile; fileRef = 1A2B3C4D5E6F0076 /* ach-streak.wav */; };
+		1A2B3C4D5E6F0087 /* correct.wav in Resources */ = { isa = PBXBuildFile; fileRef = 1A2B3C4D5E6F0077 /* correct.wav */; };
+		1A2B3C4D5E6F0088 /* select.wav in Resources */ = { isa = PBXBuildFile; fileRef = 1A2B3C4D5E6F0078 /* select.wav */; };
+		1A2B3C4D5E6F0089 /* tap.wav in Resources */ = { isa = PBXBuildFile; fileRef = 1A2B3C4D5E6F0079 /* tap.wav */; };
+		1A2B3C4D5E6F008A /* wrong.wav in Resources */ = { isa = PBXBuildFile; fileRef = 1A2B3C4D5E6F007A /* wrong.wav */; };
         1A2B3C4D5E6F0011 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
         1A2B3C4D5E6F0012 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
         1A2B3C4D5E6F0013 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebViewController.swift; sourceTree = "<group>"; };
@@ -30,11 +41,28 @@
 		1A2B3C4D5E6F0024 /* ReviewManager.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReviewManager.swift; sourceTree = "<group>"; };
 		1A2B3C4D5E6F0026 /* HeadingManager.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HeadingManager.swift; sourceTree = "<group>"; };
 			1A2B3C4D5E6F0023 /* bootstrap.html */ = { isa = PBXFileReference; lastKnownFileType = text.html; path = bootstrap.html; sourceTree = "<group>"; };
+		1A2B3C4D5E6F0070 /* ach-book.wav */ = { isa = PBXFileReference; lastKnownFileType = audio.wav; path = "ach-book.wav"; sourceTree = "<group>"; };
+		1A2B3C4D5E6F0071 /* ach-chapter.wav */ = { isa = PBXFileReference; lastKnownFileType = audio.wav; path = "ach-chapter.wav"; sourceTree = "<group>"; };
+		1A2B3C4D5E6F0072 /* ach-daily.wav */ = { isa = PBXFileReference; lastKnownFileType = audio.wav; path = "ach-daily.wav"; sourceTree = "<group>"; };
+		1A2B3C4D5E6F0073 /* ach-first.wav */ = { isa = PBXFileReference; lastKnownFileType = audio.wav; path = "ach-first.wav"; sourceTree = "<group>"; };
+		1A2B3C4D5E6F0074 /* ach-levelup.wav */ = { isa = PBXFileReference; lastKnownFileType = audio.wav; path = "ach-levelup.wav"; sourceTree = "<group>"; };
+		1A2B3C4D5E6F0075 /* ach-quiz-perfect.wav */ = { isa = PBXFileReference; lastKnownFileType = audio.wav; path = "ach-quiz-perfect.wav"; sourceTree = "<group>"; };
+		1A2B3C4D5E6F0076 /* ach-streak.wav */ = { isa = PBXFileReference; lastKnownFileType = audio.wav; path = "ach-streak.wav"; sourceTree = "<group>"; };
+		1A2B3C4D5E6F0077 /* correct.wav */ = { isa = PBXFileReference; lastKnownFileType = audio.wav; path = correct.wav; sourceTree = "<group>"; };
+		1A2B3C4D5E6F0078 /* select.wav */ = { isa = PBXFileReference; lastKnownFileType = audio.wav; path = select.wav; sourceTree = "<group>"; };
+		1A2B3C4D5E6F0079 /* tap.wav */ = { isa = PBXFileReference; lastKnownFileType = audio.wav; path = tap.wav; sourceTree = "<group>"; };
+		1A2B3C4D5E6F007A /* wrong.wav */ = { isa = PBXFileReference; lastKnownFileType = audio.wav; path = wrong.wav; sourceTree = "<group>"; };
+        1A2B3C4D5E6F0061 = {
+            isa = PBXGroup;
+            children = (1A2B3C4D5E6F0070 /* ach-book.wav */, 1A2B3C4D5E6F0071 /* ach-chapter.wav */, 1A2B3C4D5E6F0072 /* ach-daily.wav */, 1A2B3C4D5E6F0073 /* ach-first.wav */, 1A2B3C4D5E6F0074 /* ach-levelup.wav */, 1A2B3C4D5E6F0075 /* ach-quiz-perfect.wav */, 1A2B3C4D5E6F0076 /* ach-streak.wav */, 1A2B3C4D5E6F0077 /* correct.wav */, 1A2B3C4D5E6F0078 /* select.wav */, 1A2B3C4D5E6F0079 /* tap.wav */, 1A2B3C4D5E6F007A /* wrong.wav */);
+            path = Sounds;
+            sourceTree = "<group>";
+        };
         1A2B3C4D5E6F0014 = { isa = PBXFileReference; lastKnownFileType = file.storyboard; path = LaunchScreen.storyboard; sourceTree = "<group>"; };
 		1A2B3C4D5E6F0015 = { isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
         1A2B3C4D5E6F0020 = {
             isa = PBXGroup;
-            children = (1A2B3C4D5E6F0011, 1A2B3C4D5E6F0012, 1A2B3C4D5E6F0013, 1A2B3C4D5E6F0014, 1A2B3C4D5E6F0015, 1A2B3C4D5E6F0016, 1A2B3C4D5E6F0017, 1A2B3C4D5E6F0018, 1A2B3C4D5E6F0021, 1A2B3C4D5E6F0022 /* AudioBridgeManager.swift */, 1A2B3C4D5E6F0023 /* bootstrap.html */, 1A2B3C4D5E6F0024 /* ReviewManager.swift */, 1A2B3C4D5E6F0026 /* HeadingManager.swift */);
+            children = (1A2B3C4D5E6F0011, 1A2B3C4D5E6F0012, 1A2B3C4D5E6F0013, 1A2B3C4D5E6F0014, 1A2B3C4D5E6F0015, 1A2B3C4D5E6F0016, 1A2B3C4D5E6F0017, 1A2B3C4D5E6F0018, 1A2B3C4D5E6F0021, 1A2B3C4D5E6F0022 /* AudioBridgeManager.swift */, 1A2B3C4D5E6F0023 /* bootstrap.html */, 1A2B3C4D5E6F0024 /* ReviewManager.swift */, 1A2B3C4D5E6F0026 /* HeadingManager.swift */, 1A2B3C4D5E6F0061 /* Sounds */);
             path = FaithMap;
             sourceTree = "<group>";
         };
@@ -51,7 +79,7 @@
         };
         1A2B3C4D5E6F0060 = { isa = PBXFileReference; explicitFileType = wrapper.application; path = FaithMap.app; sourceTree = BUILT_PRODUCTS_DIR; };
         1A2B3C4D5E6F0031 = { isa = PBXSourcesBuildPhase; files = (1A2B3C4D5E6F0001, 1A2B3C4D5E6F0002, 1A2B3C4D5E6F0003, 1A2B3C4D5E6F0006, 1A2B3C4D5E6F0007, 1A2B3C4D5E6F0019, 1A2B3C4D5E6F0008, 1A2B3C4D5E6F0009 /* AudioBridgeManager.swift in Sources */, 1A2B3C4D5E6F0025 /* ReviewManager.swift in Sources */, 1A2B3C4D5E6F0027 /* HeadingManager.swift in Sources */); };
-        1A2B3C4D5E6F0032 = { isa = PBXResourcesBuildPhase; files = (1A2B3C4D5E6F0004, 1A2B3C4D5E6F0005, 1A2B3C4D5E6F0010 /* bootstrap.html in Resources */); };
+        1A2B3C4D5E6F0032 = { isa = PBXResourcesBuildPhase; files = (1A2B3C4D5E6F0004, 1A2B3C4D5E6F0005, 1A2B3C4D5E6F0010 /* bootstrap.html in Resources */, 1A2B3C4D5E6F0080 /* ach-book.wav in Resources */, 1A2B3C4D5E6F0081 /* ach-chapter.wav in Resources */, 1A2B3C4D5E6F0082 /* ach-daily.wav in Resources */, 1A2B3C4D5E6F0083 /* ach-first.wav in Resources */, 1A2B3C4D5E6F0084 /* ach-levelup.wav in Resources */, 1A2B3C4D5E6F0085 /* ach-quiz-perfect.wav in Resources */, 1A2B3C4D5E6F0086 /* ach-streak.wav in Resources */, 1A2B3C4D5E6F0087 /* correct.wav in Resources */, 1A2B3C4D5E6F0088 /* select.wav in Resources */, 1A2B3C4D5E6F0089 /* tap.wav in Resources */, 1A2B3C4D5E6F008A /* wrong.wav in Resources */); };
         1A2B3C4D5E6F0033 = { isa = PBXFrameworksBuildPhase; files = (); };
         1A2B3C4D5E6F0040 = {
             isa = XCConfigurationList;
