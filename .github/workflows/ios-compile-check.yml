@@ -1,0 +1,68 @@
+name: iOS Compile Check (XcodeGen)
+
+# Purpose: this repo's project is XcodeGen-driven (project.yml), but the
+# release workflow (ios-build.yml) builds the COMMITTED FaithMap.xcodeproj
+# and never runs XcodeGen. This workflow proves the current project.yml +
+# sources compile: it regenerates the project on a Mac runner and builds
+# the FaithMap scheme (all four targets: FaithMap, FaithMapWidget,
+# FaithMapWatch, FaithMapWatchWidget) unsigned, for the simulator.
+# It also uploads the generated FaithMap.xcodeproj as an artifact so the
+# regenerated project can be committed back to the repo.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'project.yml'
+      - 'FaithMap/**'
+      - 'FaithMapWidget/**'
+      - 'FaithMapWatch/**'
+      - 'FaithMapWatchWidget/**'
+      - '.github/workflows/ios-compile-check.yml'
+
+jobs:
+  compile:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Select Xcode
+        run: sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate project
+        run: xcodegen generate
+
+      - name: Upload generated project
+        uses: actions/upload-artifact@v4
+        with:
+          name: FaithMap-xcodeproj-generated
+          path: FaithMap.xcodeproj
+
+      - name: Compile all targets (unsigned, simulator)
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project FaithMap.xcodeproj \
+            -scheme FaithMap \
+            -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO \
+            build 2>&1 | tee build.log
+
+      - name: List built products
+        if: always()
+        run: |
+          find ~/Library/Developer/Xcode/DerivedData -path '*FaithMap*' -name '*.app' -maxdepth 6 2>/dev/null | sort || true
+          find ~/Library/Developer/Xcode/DerivedData -path '*FaithMap*' -name '*.appex' -maxdepth 6 2>/dev/null | sort || true
+
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: compile-build-log
+          path: build.log
