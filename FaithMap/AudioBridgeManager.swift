@@ -11,7 +11,11 @@ import WebKit
 /// system surfaces a WKWebView cannot reach on its own:
 ///
 ///   Native -> web: MPRemoteCommandCenter play / pause / togglePlayPause /
-///     stop (lock screen, headphone remotes, CarPlay) are dispatched to
+///     stop — plus, since the Moments build (2026-12-21), nextTrack /
+///     previousTrack and skipForward / skipBackward (15s), dispatched
+///     as nextChapter / previousChapter / seekForward / seekBackward —
+///     (lock screen, headphone remotes, CarPlay, Apple Watch Now
+///     Playing) are dispatched to
 ///     the page as CustomEvent('faithmap-audio-command', {detail:
 ///     {action}}), mirroring the StoreKit bridge's 'faithmap-storekit'
 ///     events. The web player binds those actions to the SAME
@@ -95,6 +99,10 @@ class AudioBridgeManager: NSObject {
     /// activation, only category ownership.
     private var narrationActive = false
     private var uiSoundPlayers: [String: AVAudioPlayer] = [:]
+    /// Elapsed seconds from the most recent Now Playing mirror;
+    /// used to translate changePlaybackPosition scrubs into seek
+    /// steps (see configureRemoteCommands).
+    private var lastKnownElapsed: TimeInterval = 0
 
     func attach(webView: WKWebView) {
         self.webView = webView
@@ -285,6 +293,86 @@ class AudioBridgeManager: NSObject {
             self?.sendCommand("stop")
             return .success
         })
+        // Chapter skip (Moments, 2026-12-21): registering handlers
+        // for next/previous track is also what makes the system show
+        // skip controls (lock screen, CarPlay, headphone remotes and
+        // the Apple Watch's built-in Now Playing app). The actions
+        // are the web transport contract's nextChapter /
+        // previousChapter, bound in the web player to the same
+        // callbacks continuous-play auto-advance uses, so a remote
+        // skip meters exactly like the equivalent in-app advance.
+        center.nextTrackCommand.isEnabled = true
+        commandTokens.append(center.nextTrackCommand.addTarget { [weak self] _ in
+            self?.sendCommand("nextChapter")
+            return .success
+        })
+        center.previousTrackCommand.isEnabled = true
+        commandTokens.append(center.previousTrackCommand.addTarget { [weak self] _ in
+            self?.sendCommand("previousChapter")
+            return .success
+        })
+        // 15-second skip (the watch's "Listen Again" rewind and its
+        // forward twin). The web contract's seek actions are fixed
+        // ±15s steps, so the preferred interval is 15.
+        center.skipForwardCommand.isEnabled = true
+        center.skipForwardCommand.preferredIntervals = [15]
+        commandTokens.append(center.skipForwardCommand.addTarget { [weak self] _ in
+            self?.sendCommand("seekForward")
+            return .success
+        })
+        center.skipBackwardCommand.isEnabled = true
+        center.skipBackwardCommand.preferredIntervals = [15]
+        commandTokens.append(center.skipBackwardCommand.addTarget { [weak self] _ in
+            self?.sendCommand("seekBackward")
+            return .success
+        })
+        // Scrubbing from a system surface: the web contract has no
+        // absolute-seek action, so a position change is translated
+        // into one ±15s seek step in the scrub's direction, using
+        // the elapsed time this bridge last mirrored into Now
+        // Playing. Documented approximation — repeated scrubs step
+        // repeatedly, which matches the seek actions' granularity.
+        center.changePlaybackPositionCommand.isEnabled = true
+        commandTokens.append(center.changePlaybackPositionCommand.addTarget { [weak self] event in
+            guard let self = self,
+                  let positionEvent = event as? MPChangePlaybackPositionCommandEvent else {
+                return .commandFailed
+            }
+            let delta = positionEvent.positionTime - self.lastKnownElapsed
+            if delta >= 1 {
+                self.sendCommand("seekForward")
+                return .success
+            }
+            if delta <= -1 {
+                self.sendCommand("seekBackward")
+                return .success
+            }
+            return .success
+        })
+    }
+
+    /// The remote-command actions this bridge will dispatch into
+    /// the web view. WatchConnectivity relay (WatchSessionManager)
+    /// arrives with arbitrary strings, so relayed actions are
+    /// checked against this fixed list before interpolation into
+    /// the event dispatch — the same fixed-literal safety the
+    /// private sendCommand below relies on.
+    private static let relayableActions: Set<String> = [
+        "play", "pause", "stop", "togglePlayPause",
+        "nextChapter", "previousChapter", "seekBackward", "seekForward",
+    ]
+
+    /// Entry point for commands that originate outside
+    /// MPRemoteCommandCenter (the watch app's Remote screen, via
+    /// WatchSessionManager). Routes through the identical dispatch
+    /// path as a lock-screen command.
+    func sendAudioCommand(_ action: String) {
+        guard Self.relayableActions.contains(action) else { return }
+        // A watch-initiated play is still a first playback report
+        // for command-registration purposes: make sure the remote
+        // commands and Now Playing claim exist before dispatching.
+        configureRemoteCommands()
+        sendCommand(action)
     }
 
     private func sendCommand(_ action: String) {
@@ -344,6 +432,12 @@ class AudioBridgeManager: NSObject {
         // any stale entry.
         if status == "idle" {
             MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
+            lastKnownElapsed = 0
+            NotificationCenter.default.post(
+                name: Notification.Name("FaithMapNowPlayingDidChange"),
+                object: nil,
+                userInfo: ["title": "", "isPlaying": false, "status": "idle"]
+            )
             return
         }
         let isPlaying = (body["isPlaying"] as? Bool) ?? false
@@ -366,5 +460,14 @@ class AudioBridgeManager: NSObject {
         info[MPNowPlayingInfoPropertyPlaybackRate] = isPlaying ? rate : 0.0
         info[MPNowPlayingInfoPropertyIsLiveStream] = false
         MPNowPlayingInfoCenter.default().nowPlayingInfo = info
+        lastKnownElapsed = currentTime
+        // Let the watch's Remote screen mirror the phone session
+        // (WatchSessionManager observes this; the bridge itself has
+        // no WatchConnectivity dependency).
+        NotificationCenter.default.post(
+            name: Notification.Name("FaithMapNowPlayingDidChange"),
+            object: nil,
+            userInfo: ["title": title, "isPlaying": isPlaying, "status": status]
+        )
     }
 }
