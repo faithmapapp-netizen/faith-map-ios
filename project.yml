@@ -63,8 +63,9 @@ targets:
         PRODUCT_NAME: FaithMapWidget
         INFOPLIST_FILE: FaithMapWidget/Info.plist
         TARGETED_DEVICE_FAMILY: "1"
-        CODE_SIGN_STYLE: Automatic
-        CODE_SIGN_IDENTITY: "Apple Development"
+        CODE_SIGN_STYLE: Manual
+        CODE_SIGN_IDENTITY: "Apple Distribution"
+        PROVISIONING_PROFILE_SPECIFIER: "Faith Map Widget App Store"
 
   FaithMapWatch:
     type: application
@@ -87,8 +88,9 @@ targets:
         PRODUCT_NAME: FaithMapWatch
         INFOPLIST_FILE: FaithMapWatch/Info.plist
         TARGETED_DEVICE_FAMILY: "4"
-        CODE_SIGN_STYLE: Automatic
-        CODE_SIGN_IDENTITY: "Apple Development"
+        CODE_SIGN_STYLE: Manual
+        CODE_SIGN_IDENTITY: "Apple Distribution"
+        PROVISIONING_PROFILE_SPECIFIER: "Faith Map Watch App Store"
         SKIP_INSTALL: true
         ITSAppUsesNonExemptEncryption: false
     dependencies:
@@ -116,8 +118,9 @@ targets:
         PRODUCT_NAME: FaithMapWatchWidget
         INFOPLIST_FILE: FaithMapWatchWidget/Info.plist
         TARGETED_DEVICE_FAMILY: "4"
-        CODE_SIGN_STYLE: Automatic
-        CODE_SIGN_IDENTITY: "Apple Development"
+        CODE_SIGN_STYLE: Manual
+        CODE_SIGN_IDENTITY: "Apple Distribution"
+        PROVISIONING_PROFILE_SPECIFIER: "Faith Map Watch Widget App Store"
 
 schemes:
   FaithMap:

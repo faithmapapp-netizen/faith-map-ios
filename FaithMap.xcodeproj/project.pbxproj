@@ -477,8 +477,8 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = FaithMapWidget/FaithMapWidget.entitlements;
-				CODE_SIGN_IDENTITY = "Apple Development";
-				CODE_SIGN_STYLE = Automatic;
+				CODE_SIGN_IDENTITY = "Apple Distribution";
+				CODE_SIGN_STYLE = Manual;
 				INFOPLIST_FILE = FaithMapWidget/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -487,6 +487,7 @@
 					"@executable_path/../../Frameworks",
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = app.havenmedia.faithmap.FaithMapWidget;
+				PROVISIONING_PROFILE_SPECIFIER = "Faith Map Widget App Store";
 				PRODUCT_NAME = FaithMapWidget;
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = 1;
@@ -497,8 +498,8 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = FaithMapWatchWidget/FaithMapWatchWidget.entitlements;
-				CODE_SIGN_IDENTITY = "Apple Development";
-				CODE_SIGN_STYLE = Automatic;
+				CODE_SIGN_IDENTITY = "Apple Distribution";
+				CODE_SIGN_STYLE = Manual;
 				INFOPLIST_FILE = FaithMapWatchWidget/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -506,6 +507,7 @@
 					"@executable_path/../../Frameworks",
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = app.havenmedia.faithmap.watchkitapp.FaithMapWatchWidget;
+				PROVISIONING_PROFILE_SPECIFIER = "Faith Map Watch Widget App Store";
 				PRODUCT_NAME = FaithMapWatchWidget;
 				SDKROOT = watchos;
 				SKIP_INSTALL = YES;
@@ -519,11 +521,12 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = FaithMapWatch/FaithMapWatch.entitlements;
-				CODE_SIGN_IDENTITY = "Apple Development";
-				CODE_SIGN_STYLE = Automatic;
+				CODE_SIGN_IDENTITY = "Apple Distribution";
+				CODE_SIGN_STYLE = Manual;
 				INFOPLIST_FILE = FaithMapWatch/Info.plist;
 				ITSAppUsesNonExemptEncryption = NO;
 				PRODUCT_BUNDLE_IDENTIFIER = app.havenmedia.faithmap.watchkitapp;
+				PROVISIONING_PROFILE_SPECIFIER = "Faith Map Watch App Store";
 				PRODUCT_NAME = FaithMapWatch;
 				SDKROOT = watchos;
 				SKIP_INSTALL = YES;
@@ -683,11 +686,12 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = FaithMapWatch/FaithMapWatch.entitlements;
-				CODE_SIGN_IDENTITY = "Apple Development";
-				CODE_SIGN_STYLE = Automatic;
+				CODE_SIGN_IDENTITY = "Apple Distribution";
+				CODE_SIGN_STYLE = Manual;
 				INFOPLIST_FILE = FaithMapWatch/Info.plist;
 				ITSAppUsesNonExemptEncryption = NO;
 				PRODUCT_BUNDLE_IDENTIFIER = app.havenmedia.faithmap.watchkitapp;
+				PROVISIONING_PROFILE_SPECIFIER = "Faith Map Watch App Store";
 				PRODUCT_NAME = FaithMapWatch;
 				SDKROOT = watchos;
 				SKIP_INSTALL = YES;
@@ -721,8 +725,8 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = FaithMapWatchWidget/FaithMapWatchWidget.entitlements;
-				CODE_SIGN_IDENTITY = "Apple Development";
-				CODE_SIGN_STYLE = Automatic;
+				CODE_SIGN_IDENTITY = "Apple Distribution";
+				CODE_SIGN_STYLE = Manual;
 				INFOPLIST_FILE = FaithMapWatchWidget/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -730,6 +734,7 @@
 					"@executable_path/../../Frameworks",
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = app.havenmedia.faithmap.watchkitapp.FaithMapWatchWidget;
+				PROVISIONING_PROFILE_SPECIFIER = "Faith Map Watch Widget App Store";
 				PRODUCT_NAME = FaithMapWatchWidget;
 				SDKROOT = watchos;
 				SKIP_INSTALL = YES;
@@ -742,8 +747,8 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = FaithMapWidget/FaithMapWidget.entitlements;
-				CODE_SIGN_IDENTITY = "Apple Development";
-				CODE_SIGN_STYLE = Automatic;
+				CODE_SIGN_IDENTITY = "Apple Distribution";
+				CODE_SIGN_STYLE = Manual;
 				INFOPLIST_FILE = FaithMapWidget/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -752,6 +757,7 @@
 					"@executable_path/../../Frameworks",
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = app.havenmedia.faithmap.FaithMapWidget;
+				PROVISIONING_PROFILE_SPECIFIER = "Faith Map Widget App Store";
 				PRODUCT_NAME = FaithMapWidget;
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = 1;

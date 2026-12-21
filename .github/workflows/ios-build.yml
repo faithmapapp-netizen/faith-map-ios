@@ -26,22 +26,18 @@ jobs:
           p12-password: ${{ secrets.IOS_P12_PASSWORD }}
 
 
-      - name: Install provisioning profile
+      - name: Install provisioning profiles
         env:
           PROV_BASE64: ${{ secrets.IOS_PROVISION_BASE64 }}
+          PROV_WIDGET_BASE64: ${{ secrets.IOS_PROVISION_WIDGET_BASE64 }}
+          PROV_WATCH_BASE64: ${{ secrets.IOS_PROVISION_WATCH_BASE64 }}
+          PROV_WATCHWIDGET_BASE64: ${{ secrets.IOS_PROVISION_WATCHWIDGET_BASE64 }}
         run: |
           mkdir -p ~/Library/MobileDevice/Provisioning\ Profiles
           echo "$PROV_BASE64" | base64 --decode > ~/Library/MobileDevice/Provisioning\ Profiles/FaithMap.mobileprovision
-
-
-      - name: Install App Store Connect API key
-        env:
-          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
-          ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
-        run: |
-          mkdir -p "$HOME/.appstoreconnect/private_keys"
-          printf '%s' "$ASC_PRIVATE_KEY" > "$HOME/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8"
-          chmod 600 "$HOME/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8"
+          echo "$PROV_WIDGET_BASE64" | base64 --decode > ~/Library/MobileDevice/Provisioning\ Profiles/FaithMapWidget.mobileprovision
+          echo "$PROV_WATCH_BASE64" | base64 --decode > ~/Library/MobileDevice/Provisioning\ Profiles/FaithMapWatch.mobileprovision
+          echo "$PROV_WATCHWIDGET_BASE64" | base64 --decode > ~/Library/MobileDevice/Provisioning\ Profiles/FaithMapWatchWidget.mobileprovision
 
 
       - name: Build
@@ -52,10 +48,6 @@ jobs:
             -configuration Release \
             -destination 'generic/platform=iOS' \
             -archivePath $PWD/build/FaithMap.xcarchive \
-            -allowProvisioningUpdates \
-            -authenticationKeyPath "$HOME/.appstoreconnect/private_keys/AuthKey_${{ secrets.ASC_KEY_ID }}.p8" \
-            -authenticationKeyID ${{ secrets.ASC_KEY_ID }} \
-            -authenticationKeyIssuerID ${{ secrets.ASC_ISSUER_ID }} \
             archive
 
 
@@ -65,11 +57,7 @@ jobs:
             -exportArchive \
             -archivePath $PWD/build/FaithMap.xcarchive \
             -exportOptionsPlist ExportOptions.plist \
-            -exportPath $PWD/build/ipa \
-            -allowProvisioningUpdates \
-            -authenticationKeyPath "$HOME/.appstoreconnect/private_keys/AuthKey_${{ secrets.ASC_KEY_ID }}.p8" \
-            -authenticationKeyID ${{ secrets.ASC_KEY_ID }} \
-            -authenticationKeyIssuerID ${{ secrets.ASC_ISSUER_ID }}
+            -exportPath $PWD/build/ipa
 
 
       - name: Upload IPA
