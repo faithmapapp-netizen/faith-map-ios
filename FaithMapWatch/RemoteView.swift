@@ -9,6 +9,14 @@ import SwiftUI
 /// already-metered session debits nothing; a chapter skip meters
 /// exactly like the equivalent in-app advance (Stage A parity).
 ///
+/// Entitlement (Michael's ruling, Dec 21, 2026): the transport
+/// buttons below — pause, skip, rewind on a session the PHONE
+/// already started — are control, not a new listen, and stay
+/// free for all tiers. The "Continue" resume button is the one
+/// exception on this screen: it STARTS playback from the watch,
+/// and watch-initiated narration is Plus-only, so non-Plus users
+/// see the upgrade prompt in its place.
+///
 /// Requirements carried from FINAL-SPEC §1 F4: Remember My Place
 /// (the resume entry below) and a clear disconnected state when
 /// the phone cannot be reached.
@@ -60,20 +68,34 @@ struct RemoteView: View {
                         Divider()
                         // Remember My Place: the user's saved
                         // reading/listening position, from the
-                        // endpoint's resume entry. Tapping starts
-                        // the phone session through the metered
-                        // play path.
-                        Button {
-                            send("play")
-                        } label: {
-                            VStack(spacing: 2) {
-                                Text("Continue")
-                                    .font(.caption2)
-                                    .foregroundColor(.secondary)
-                                Text(resume.title)
-                                    .font(.caption)
-                                    .fontWeight(.semibold)
+                        // endpoint's resume entry. Unlike the
+                        // transport buttons above, tapping
+                        // Continue STARTS playback from the
+                        // watch, so under the Dec 21, 2026 ruling
+                        // it is Plus-only: Plus users get the
+                        // button; everyone else gets the upgrade
+                        // prompt. (Plus state here is the phone's
+                        // synced entitlement via WatchLink —
+                        // fail-closed: until the phone reports
+                        // Plus, the prompt shows.)
+                        if link.plusActive {
+                            Button {
+                                send("play")
+                            } label: {
+                                VStack(spacing: 2) {
+                                    Text("Continue")
+                                        .font(.caption2)
+                                        .foregroundColor(.secondary)
+                                    Text(resume.title)
+                                        .font(.caption)
+                                        .fontWeight(.semibold)
+                                }
                             }
+                        } else {
+                            Text("Continue listening from your watch is part of Faith Map Plus.")
+                                .font(.caption2)
+                                .foregroundColor(.secondary)
+                                .multilineTextAlignment(.center)
                         }
                     }
 

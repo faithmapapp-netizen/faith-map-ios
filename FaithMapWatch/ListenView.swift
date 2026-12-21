@@ -5,15 +5,22 @@ import SwiftUI
 /// Honest labeling: narration is chapter-granular, so the button
 /// reads "Listen to <Book> <Chapter>" — never "play the verse".
 ///
-/// Entitlement (see ChapterPlayer's header for the full note):
-/// - Guest (no token from the phone): no playback. The endpoint
-///   does not even return an audio URL to guests.
-/// - Signed-in Plus (confirmed live against /api/plus-status):
-///   unlimited on-watch streaming.
-/// - Signed-in free: the shared 1/day listen is metered inside the
-///   phone/web player's authorized play() path, which an on-watch
-///   stream cannot debit — so this screen directs the user to the
-///   Remote, whose commands go through that metered path.
+/// Entitlement (Michael's ruling, Dec 21, 2026 — the gate is
+/// entitlement-based, not endpoint-based):
+/// - The daily verse TEXT is free for everyone, everywhere:
+///   the Today's Verse screen, the widgets, the complications.
+/// - Narration STARTED from the watch is a Faith Map Plus
+///   feature, full stop. Only a confirmed Plus user (live
+///   /api/plus-status check below) streams on the watch.
+///   Everyone else — free accounts and guests — gets the Plus
+///   upgrade prompt on this screen.
+/// - A free user is NEVER routed from here to the phone player:
+///   the phone app's own 1/day listen taste cannot be triggered
+///   from the watch. (The taste itself is unchanged inside the
+///   phone app; it simply cannot be started from the wrist.)
+/// - Remote-controlling a session the PHONE already started
+///   (pause, skip, rewind — the Remote screen) is control, not
+///   a new listen, and stays free for all tiers.
 struct ListenView: View {
     @EnvironmentObject var store: WatchStore
     @EnvironmentObject var link: WatchLink
@@ -47,10 +54,11 @@ struct ListenView: View {
     @ViewBuilder
     private func content(for verse: WatchTodayPayload.Verse) -> some View {
         if !link.signedIn || link.idToken == nil {
-            Text("Sign in on your iPhone to listen.")
-                .font(.caption2)
-                .foregroundColor(.secondary)
-                .multilineTextAlignment(.center)
+            // Guest: no account, no token — and no playback. The
+            // prompt points at Plus (which starts with signing in
+            // on the iPhone); there is deliberately no route from
+            // here into the phone player.
+            plusPrompt("Listening on your watch is part of Faith Map Plus. Sign in on your iPhone to get Plus — the verse text is always free.")
         } else if checking || plusConfirmed == nil {
             ProgressView()
         } else if plusConfirmed == true {
@@ -80,7 +88,24 @@ struct ListenView: View {
                     .multilineTextAlignment(.center)
             }
         } else {
-            Text("Your daily listen is counted on your iPhone. Use the Remote screen to listen there.")
+            // Signed-in free: Plus upgrade prompt. NOT a route to
+            // the phone — the free daily listen can only be spent
+            // inside the phone app itself, never from the wrist.
+            plusPrompt("Listening on your watch is part of Faith Map Plus. Upgrade on your iPhone or at havenmedia.app — reading is always free.")
+        }
+    }
+
+    /// The Plus upgrade prompt shown to every non-Plus user who
+    /// taps Listen. Informational only: no checkout on the watch.
+    private func plusPrompt(_ detail: String) -> some View {
+        VStack(spacing: 6) {
+            Image(systemName: "crown.fill")
+                .font(.title3)
+                .foregroundColor(Color(red: 185.0 / 255.0, green: 155.0 / 255.0, blue: 86.0 / 255.0))
+            Text("Faith Map Plus")
+                .font(.caption)
+                .fontWeight(.semibold)
+            Text(detail)
                 .font(.caption2)
                 .foregroundColor(.secondary)
                 .multilineTextAlignment(.center)

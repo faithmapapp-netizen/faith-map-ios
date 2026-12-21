@@ -6,14 +6,13 @@ import Foundation
 /// Streams the verse's CHAPTER MP3 — narration is chapter-granular,
 /// and the UI labels it as the chapter, never as the verse.
 ///
-/// Entitlement gate (FINAL-SPEC §4 + the Moments build decision):
-/// direct on-watch streaming is offered ONLY when /api/plus-status
-/// confirms Plus for the signed-in user. The shared 1/day free
-/// listen credit is metered inside the web player's single
-/// authorized play() path, which an on-watch stream cannot call —
-/// so free signed-in users listen through the phone (the Remote
-/// screen's commands DO go through that metered path), and guests
-/// never play. See STAGE-B.md for the documented gap.
+/// Entitlement gate (Michael's ruling, Dec 21, 2026): direct
+/// on-watch streaming is offered ONLY when /api/plus-status
+/// confirms Plus for the signed-in user. Watch-initiated
+/// narration is Plus-only, full stop: free signed-in users get
+/// the Plus upgrade prompt on the Listen screen — never a route
+/// to the phone player, since the phone's 1/day taste cannot be
+/// triggered from the wrist — and guests never play.
 final class ChapterPlayer: ObservableObject {
     @Published var isPlaying = false
     @Published var currentTitle = ""
