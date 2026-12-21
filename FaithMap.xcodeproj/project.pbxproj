@@ -21,6 +21,7 @@
 		404431D980D6918173252694 /* WatchSessionManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD71B7577A3C58A09C8979A8 /* WatchSessionManager.swift */; };
 		412DD1B138335FA534D2193B /* RemoteView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CFF0D02E24B480C3B33B9811 /* RemoteView.swift */; };
 		4342107153748780B10A8B7A /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = FCAE6E8CD527777A827E48A2 /* Assets.xcassets */; };
+		65789CB3FE597D6F40EF1E9A /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A34DC4B0C8503DB6182529DC /* Assets.xcassets */; };
 		4C121FC9F61DBF32EF7A6150 /* wrong.wav in Resources */ = {isa = PBXBuildFile; fileRef = 08D91C6A6CB64D958AF92E2E /* wrong.wav */; };
 		50A72912BAFF4844912D215D /* WebAuthManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B5A105968F05B9E37B2CE65 /* WebAuthManager.swift */; };
 		5AAE5257D7D49870DBA1D23D /* StoreKitManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = B48C3E6FFEA97B6CBA802979 /* StoreKitManager.swift */; };
@@ -151,6 +152,7 @@
 		F522897D6D3826F99E0267EE /* AudioBridgeManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioBridgeManager.swift; sourceTree = "<group>"; };
 		F7C1602FAA1A523E4211CE4A /* ach-streak.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "ach-streak.wav"; sourceTree = "<group>"; };
 		FCAE6E8CD527777A827E48A2 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		A34DC4B0C8503DB6182529DC /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -183,6 +185,7 @@
 		8E5B7D812281376125A81091 /* FaithMapWatch */ = {
 			isa = PBXGroup;
 			children = (
+				A34DC4B0C8503DB6182529DC /* Assets.xcassets */,
 				D5902253621A92C7A1D97507 /* ChapterPlayer.swift */,
 				3F5E382C9A310363D845A8C7 /* FaithMapWatchApp.swift */,
 				2EDF2DA1F29A3FD83E946940 /* ListenView.swift */,
@@ -277,6 +280,7 @@
 			buildConfigurationList = 00DC93A0CC5508426C35A083 /* Build configuration list for PBXNativeTarget "FaithMapWatch" */;
 			buildPhases = (
 				6000C97207378F4E9E217FEB /* Sources */,
+				C4DDF1D5296ABEA35D040A86 /* Resources */,
 				BD3CE8143BF851773D5AADE3 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
@@ -396,6 +400,14 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		C4DDF1D5296ABEA35D040A86 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				65789CB3FE597D6F40EF1E9A /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -490,7 +502,7 @@
 				PROVISIONING_PROFILE_SPECIFIER = "Faith Map Widget App Store";
 				PRODUCT_NAME = FaithMapWidget;
 				SDKROOT = iphoneos;
-				TARGETED_DEVICE_FAMILY = 1;
+				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = Debug;
 		};
@@ -552,7 +564,7 @@
 				PRODUCT_NAME = FaithMap;
 				PROVISIONING_PROFILE_SPECIFIER = "Faith Map App Store";
 				SDKROOT = iphoneos;
-				TARGETED_DEVICE_FAMILY = 1;
+				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = Debug;
 		};
@@ -717,7 +729,7 @@
 				PRODUCT_NAME = FaithMap;
 				PROVISIONING_PROFILE_SPECIFIER = "Faith Map App Store";
 				SDKROOT = iphoneos;
-				TARGETED_DEVICE_FAMILY = 1;
+				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = Release;
 		};
@@ -760,7 +772,7 @@
 				PROVISIONING_PROFILE_SPECIFIER = "Faith Map Widget App Store";
 				PRODUCT_NAME = FaithMapWidget;
 				SDKROOT = iphoneos;
-				TARGETED_DEVICE_FAMILY = 1;
+				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = Release;
 		};
