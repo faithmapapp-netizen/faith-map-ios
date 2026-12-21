@@ -43,6 +43,14 @@ class WebViewController: UIViewController, WKNavigationDelegate, WKScriptMessage
         config.userContentController.add(self, name: "audioBridge")
         // Review prompt bridge — web app signals calm moments via window.webkit.messageHandlers.review.postMessage(...)
         config.userContentController.add(self, name: "review")
+        // Watch session bridge (Moments, 2026-12-21) — the web app
+        // may report its signed-in session via
+        // window.webkit.messageHandlers.watchBridge.postMessage(
+        // {action: 'session', idToken, plusActive, signedIn}) so the
+        // shell can hand identity/entitlement to the Apple Watch.
+        // No web code posts this yet; the handler is the native half
+        // of the hand-off (see WatchSessionManager's gap note).
+        config.userContentController.add(self, name: "watchBridge")
         // Qibla compass bridge (Build 18) — the web compass calls
         // window.FaithMapNative.startHeading()/stopHeading() directly
         // (feature-detected function calls, not postMessage), so a
@@ -68,6 +76,7 @@ class WebViewController: UIViewController, WKNavigationDelegate, WKScriptMessage
         }
         NotificationManager.shared.attach(webView: webView)
         AudioBridgeManager.shared.attach(webView: webView)
+        WatchSessionManager.shared.activate()
         ReviewManager.shared.attach(webView: webView)
         HeadingManager.shared.attach(webView: webView)
     }
@@ -104,7 +113,7 @@ class WebViewController: UIViewController, WKNavigationDelegate, WKScriptMessage
     /// Kept as a separate method so the track path never depends on
     /// WatchConnectivity being active.
     private func onSharedTrackChanged() {
-        // Wired to WatchSessionManager with the watch target commit.
+        WatchSessionManager.shared.syncContext()
     }
 
     // MARK: - Widget deep links
@@ -174,6 +183,14 @@ class WebViewController: UIViewController, WKNavigationDelegate, WKScriptMessage
             ReviewManager.shared.handleJSMessage(body)
         } else if message.name == "heading" {
             HeadingManager.shared.handleJSMessage(body)
+        } else if message.name == "watchBridge" {
+            if body["action"] as? String == "session" {
+                WatchSessionManager.shared.updateWebSession(
+                    idToken: body["idToken"] as? String,
+                    plusActive: body["plusActive"] as? Bool,
+                    signedIn: body["signedIn"] as? Bool
+                )
+            }
         } else if message.name == "oauthAuth" {
             let provider = body["provider"] as? String ?? "google"
             if webAuthManager == nil {

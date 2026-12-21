@@ -3,6 +3,7 @@ options:
   bundleIdPrefix: app.havenmedia.faithmap
   deploymentTarget:
     iOS: "17.0"
+    watchOS: "10.0"
   createIntermediateGroups: true
 
 settings:
@@ -21,6 +22,12 @@ targets:
       - path: FaithMap
         excludes:
           - "Info.plist"
+          - "FaithMap.entitlements"
+    entitlements:
+      path: FaithMap/FaithMap.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.app.havenmedia.faithmap
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.havenmedia.faithmap
@@ -32,6 +39,7 @@ targets:
         ITSAppUsesNonExemptEncryption: false
     dependencies:
       - target: FaithMapWidget
+      - target: FaithMapWatch
 
   FaithMapWidget:
     type: app-extension
@@ -41,6 +49,13 @@ targets:
       - path: FaithMapWidget
         excludes:
           - "Info.plist"
+          - "FaithMapWidget.entitlements"
+      - path: FaithMap/SharedVerseStore.swift
+    entitlements:
+      path: FaithMapWidget/FaithMapWidget.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.app.havenmedia.faithmap
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.havenmedia.faithmap.FaithMapWidget
@@ -49,12 +64,65 @@ targets:
         TARGETED_DEVICE_FAMILY: "1"
         CODE_SIGN_STYLE: Automatic
 
+  FaithMapWatch:
+    type: application
+    platform: watchOS
+    deploymentTarget: "10.0"
+    sources:
+      - path: FaithMapWatch
+        excludes:
+          - "Info.plist"
+          - "FaithMapWatch.entitlements"
+      - path: FaithMap/SharedVerseStore.swift
+    entitlements:
+      path: FaithMapWatch/FaithMapWatch.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.app.havenmedia.faithmap
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.havenmedia.faithmap.watchkitapp
+        PRODUCT_NAME: FaithMapWatch
+        INFOPLIST_FILE: FaithMapWatch/Info.plist
+        TARGETED_DEVICE_FAMILY: "4"
+        CODE_SIGN_STYLE: Automatic
+        SKIP_INSTALL: true
+        ITSAppUsesNonExemptEncryption: false
+    dependencies:
+      - target: FaithMapWatchWidget
+
+  FaithMapWatchWidget:
+    type: app-extension
+    platform: watchOS
+    deploymentTarget: "10.0"
+    sources:
+      - path: FaithMapWatchWidget
+        excludes:
+          - "Info.plist"
+          - "FaithMapWatchWidget.entitlements"
+      - path: FaithMap/SharedVerseStore.swift
+      - path: FaithMapWatch/WatchToday.swift
+    entitlements:
+      path: FaithMapWatchWidget/FaithMapWatchWidget.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.app.havenmedia.faithmap
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.havenmedia.faithmap.watchkitapp.FaithMapWatchWidget
+        PRODUCT_NAME: FaithMapWatchWidget
+        INFOPLIST_FILE: FaithMapWatchWidget/Info.plist
+        TARGETED_DEVICE_FAMILY: "4"
+        CODE_SIGN_STYLE: Automatic
+
 schemes:
   FaithMap:
     build:
       targets:
         FaithMap: all
         FaithMapWidget: all
+        FaithMapWatch: all
+        FaithMapWatchWidget: all
     run:
       config: Debug
     archive:
