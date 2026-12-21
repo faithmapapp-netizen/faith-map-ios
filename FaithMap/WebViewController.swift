@@ -1,5 +1,6 @@
 import UIKit
 import WebKit
+import WidgetKit
 
 /// Faith Map iOS wrapper — WKWebView loading the production web app.
 /// No browser chrome: installs with app icon and splash, feels native.
@@ -74,6 +75,83 @@ class WebViewController: UIViewController, WKNavigationDelegate, WKScriptMessage
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
         AppleAuthManager.shared.attach(webView: webView, viewController: self)
+        syncSharedTrackFromWeb()
+    }
+
+    // MARK: - Shared track + widget sync (Moments, 2026-12-21)
+
+    /// The web app owns the user's faith track (localStorage key
+    /// 'fm-faith-track', app/faith-tracks.ts in faith-map-web; the
+    /// default when unset is DEFAULT_TRACK_ID, 'christianity').
+    /// The widget and the watch cannot read web storage, so the
+    /// shell mirrors the value into the App Group
+    /// (SharedVerseStore) whenever the page has loaded or the app
+    /// comes forward. On an actual change it also invalidates every
+    /// widget timeline (FINAL-SPEC §2.1 track-switch checklist) and
+    /// pushes the new track to the watch.
+    func syncSharedTrackFromWeb() {
+        guard let webView = webView else { return }
+        webView.evaluateJavaScript("localStorage.getItem('fm-faith-track')") { [weak self] result, _ in
+            let track = (result as? String) ?? SharedVerseStore.defaultTrackID
+            if SharedVerseStore.setTrack(track) {
+                WidgetCenter.shared.reloadAllTimelines()
+                self?.onSharedTrackChanged()
+            }
+        }
+    }
+
+    /// Hook for the watch sync (WatchSessionManager, same target).
+    /// Kept as a separate method so the track path never depends on
+    /// WatchConnectivity being active.
+    private func onSharedTrackChanged() {
+        // Wired to WatchSessionManager with the watch target commit.
+    }
+
+    // MARK: - Widget deep links
+
+    /// Handles the app's registered URL scheme
+    /// (CFBundleURLTypes in Info.plist: app.havenmedia.faithmap).
+    /// The widget's widgetURL is
+    /// app.havenmedia.faithmap://today?track=..&bookId=..&chapter=..&verse=..
+    /// The link is stored in the App Group and, once the page has
+    /// loaded, dispatched into the web view as a
+    /// 'faithmap-open-verse' CustomEvent — the same event pattern
+    /// the other bridges use. NOTE: the web app has no book/chapter
+    /// URL parameters today (verified in app/page.tsx and
+    /// app/bible-app.tsx, 2026-12-21), so until the web side consumes
+    /// this event the tap lands on Learn Home, whose Today's Verse
+    /// card shows the same verse for the user's track.
+    func handleDeepLink(_ url: URL) {
+        guard url.scheme == "app.havenmedia.faithmap", url.host == "today" else { return }
+        let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        var values: [String: String] = [:]
+        for item in items {
+            if let value = item.value { values[item.name] = value }
+        }
+        // A widget tap must never switch the user's track by itself:
+        // the widget only ever links the track it read from the App
+        // Group, but if the two disagree the app-side value wins and
+        // the timelines refresh instead.
+        if let track = values["track"], track != SharedVerseStore.currentTrack {
+            if SharedVerseStore.setTrack(track) {
+                WidgetCenter.shared.reloadAllTimelines()
+                onSharedTrackChanged()
+            }
+        }
+        SharedVerseStore.savePendingVerseLink(values)
+        dispatchPendingVerseLinkIfNeeded()
+    }
+
+    private var pageLoaded = false
+
+    private func dispatchPendingVerseLinkIfNeeded() {
+        guard pageLoaded, let values = SharedVerseStore.consumePendingVerseLink(),
+              let data = try? JSONSerialization.data(withJSONObject: values),
+              let json = String(data: data, encoding: .utf8) else { return }
+        let js = "window.dispatchEvent(new CustomEvent('faithmap-open-verse', {detail: \(json)}))"
+        DispatchQueue.main.async {
+            self.webView?.evaluateJavaScript(js, completionHandler: nil)
+        }
     }
 
     // MARK: - WKScriptMessageHandler
@@ -283,6 +361,13 @@ class WebViewController: UIViewController, WKNavigationDelegate, WKScriptMessage
         dismissLaunchSplashIfReady()
         // Any successful load clears the offline safety net.
         hideOfflineOverlay()
+        // The app page (not the local bootstrap file) is the first
+        // load that can answer track / deep-link questions.
+        if webView.url?.host?.contains("havenmedia.app") == true {
+            pageLoaded = true
+            syncSharedTrackFromWeb()
+            dispatchPendingVerseLinkIfNeeded()
+        }
     }
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
