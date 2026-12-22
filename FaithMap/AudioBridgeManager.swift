@@ -89,28 +89,34 @@ import WebKit
 ///      activating .playback; an active .ambient session leaves
 ///      other apps' audio playing, which the Build 21 device
 ///      re-test must confirm alongside the tap path.
+/// ROUND 3 (PREPARED, NOT APPLIED — playback round-3 candidate B).
+/// Two theory-fixes (Build 23 demote debounce; the web per-second
+/// churn cut) did not cure the in-shell playback deaths, and the
+/// round-3 trace (PLAYBACK-DIAGNOSIS.md) shows that after the churn
+/// cut NOTHING in either codebase is scheduled in the window where
+/// the element pauses — the only session-touching acts left on the
+/// play path are this manager's responses to the 'playing' report:
+/// setCategory(.playback, .spokenAudio) + setActive(true) landing
+/// after WebContent has already started (and, per the ROUND 2 note,
+/// already re-categorized the shared session for its own media).
+/// This candidate removes the host from the session entirely during
+/// a session: the session is configured exactly once, at attach
+/// (the current idle configuration), and handleJSMessage NEVER
+/// calls setCategory/setActive in response to a bridge post again.
+/// Now Playing mirroring and remote-command registration are
+/// unchanged. WebContent manages the session for its own audio, as
+/// WebKit 167788 says it does regardless of host presets.
 class AudioBridgeManager: NSObject {
     static let shared = AudioBridgeManager()
 
     private weak var webView: WKWebView?
     private var commandTokens: [Any] = []
     private var commandsConfigured = false
-    /// True only while the session is in narration mode (.playback,
-    /// promoted by a 'playing' report from the web player). The
-    /// resting session is separately held active at .ambient — see
-    /// configureIdleAudioSession — so this flag no longer tracks
-    /// activation, only category ownership.
-    private var narrationActive = false
     private var uiSoundPlayers: [String: AVAudioPlayer] = [:]
     /// Elapsed seconds from the most recent Now Playing mirror;
     /// used to translate changePlaybackPosition scrubs into seek
     /// steps (see configureRemoteCommands).
     private var lastKnownElapsed: TimeInterval = 0
-    /// Pending debounced session demotion (Build 23). A non-playing
-    /// 'state' report no longer demotes immediately — see
-    /// scheduleDemotion. Cancelled by any 'playing' report, by the
-    /// explicit 'clear', and by an interruption beginning.
-    private var pendingDemotion: DispatchWorkItem?
     /// Last (title, status, isPlaying) triple announced to the watch
     /// via FaithMapNowPlayingDidChange (Build 23). Position-only
     /// reports (~1/sec during playback) update Now Playing silently
@@ -126,47 +132,6 @@ class AudioBridgeManager: NSObject {
         configureIdleAudioSession()
     }
 
-    override init() {
-        super.init()
-        // The system deactivates the session itself when an
-        // interruption (e.g. a phone call) begins. Forget our active
-        // flag then, so the next 'playing' report from the web player
-        // re-activates cleanly instead of being skipped as redundant.
-        NotificationCenter.default.addObserver(
-            self,
-            selector: #selector(handleInterruption(_:)),
-            name: AVAudioSession.interruptionNotification,
-            object: AVAudioSession.sharedInstance()
-        )
-    }
-
-    @objc private func handleInterruption(_ notification: Notification) {
-        guard let typeValue = notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
-              let type = AVAudioSession.InterruptionType(rawValue: typeValue) else { return }
-        switch type {
-        case .began:
-            pendingDemotion?.cancel()
-            pendingDemotion = nil
-            // The system deactivated the session itself. Forget the
-            // narration flag and leave the resting category mixable
-            // behind it, so a later UI sound doesn't re-seize focus
-            // under a stale .playback. No activation attempt here —
-            // the session cannot be reactivated mid-interruption.
-            narrationActive = false
-            try? AVAudioSession.sharedInstance().setCategory(.ambient, mode: .default, options: [.mixWithOthers])
-        case .ended:
-            // Re-acquire the harmless resting session if the system
-            // says resuming is appropriate; narration re-promotes
-            // itself through the next 'playing' report if the user
-            // resumes listening.
-            let optionsValue = notification.userInfo?[AVAudioSessionInterruptionOptionKey] as? UInt ?? 0
-            if AVAudioSession.InterruptionOptions(rawValue: optionsValue).contains(.shouldResume) {
-                configureIdleAudioSession()
-            }
-        @unknown default:
-            break
-        }
-    }
 
     // MARK: - Audio session
 
@@ -179,7 +144,6 @@ class AudioBridgeManager: NSObject {
     /// not activation itself) and means the native UI-sound player
     /// below never crosses an activation edge when a tap lands.
     func configureIdleAudioSession() {
-        guard !narrationActive else { return }
         let session = AVAudioSession.sharedInstance()
         do {
             try session.setCategory(.ambient, mode: .default, options: [.mixWithOthers])
@@ -187,70 +151,6 @@ class AudioBridgeManager: NSObject {
         } catch {
             print("[AudioBridge] idle AVAudioSession configure failed: \(error)")
         }
-    }
-
-    /// Promote the shared session for spoken-word narration. Called
-    /// ONLY when the web player reports actual playback (see
-    /// handleJSMessage) — never at launch. Promoting to .playback
-    /// interrupts whatever else is playing, which is correct the
-    /// moment the user taps Listen and wrong at every other time.
-    func activateAudioSession() {
-        guard !narrationActive else { return }
-        let session = AVAudioSession.sharedInstance()
-        do {
-            try session.setCategory(.playback, mode: .spokenAudio)
-            try session.setActive(true)
-            narrationActive = true
-        } catch {
-            print("[AudioBridge] AVAudioSession activation failed: \(error)")
-        }
-    }
-
-    /// Demote the shared session when narration is no longer
-    /// running (paused, stopped, finished, or the player
-    /// unmounted). The deactivate half carries
-    /// .notifyOthersOnDeactivation so an app narration interrupted
-    /// (e.g. Spotify) gets its resume signal; the session then
-    /// returns to the actively-held mixable resting state.
-    func deactivateAudioSession() {
-        pendingDemotion?.cancel()
-        pendingDemotion = nil
-        guard narrationActive else { return }
-        do {
-            try AVAudioSession.sharedInstance().setActive(false, options: [.notifyOthersOnDeactivation])
-        } catch {
-            print("[AudioBridge] AVAudioSession deactivation failed: \(error)")
-        }
-        narrationActive = false
-        configureIdleAudioSession()
-    }
-
-    /// Debounced demotion (Build 23 fix for the Build 22 stopping
-    /// defect). Build 22 demoted on ANY non-playing 'state' report:
-    /// one transient element pause during playback (seek/buffering
-    /// reconciliation, system Now Playing bookkeeping) flipped the
-    /// web status, posted isPlaying=false, and this manager tore
-    /// down and re-categorized the shared session (.ambient +
-    /// .mixWithOthers) underneath audio that was still supposed to
-    /// be playing — host-process session manipulation pausing
-    /// WKWebView audio, the WebKit-167788 failure class documented
-    /// above. Narration stopped a few words in, every chapter.
-    ///
-    /// Now: a non-playing report only SCHEDULES demotion ~1.5s out.
-    /// Any 'playing' report in that window cancels it, so a
-    /// transient flap never touches the session. A genuine pause /
-    /// stop / finish still demotes (1.5s later — Spotify's resume
-    /// signal is delayed by that much, nothing more), and the
-    /// explicit 'clear' (player unmount) still demotes immediately.
-    private func scheduleDemotion() {
-        guard narrationActive else { return }
-        pendingDemotion?.cancel()
-        let work = DispatchWorkItem { [weak self] in
-            self?.pendingDemotion = nil
-            self?.deactivateAudioSession()
-        }
-        pendingDemotion = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5, execute: work)
     }
 
     /// Announce a Now Playing change to WatchSessionManager ONLY
@@ -295,9 +195,6 @@ class AudioBridgeManager: NSObject {
     /// the resting .ambient session is (re)asserted first.
     func playUISound(_ name: String) {
         guard Self.uiSoundNames.contains(name) else { return }
-        if !narrationActive {
-            configureIdleAudioSession()
-        }
         do {
             let player: AVAudioPlayer
             if let cached = uiSoundPlayers[name] {
@@ -465,25 +362,19 @@ class AudioBridgeManager: NSObject {
             // mount — which must leave the session untouched).
             let isPlaying = (body["isPlaying"] as? Bool) ?? false
             if isPlaying {
-                // Playing again (or still): any pending demotion
-                // from a transient non-playing flap is void.
-                pendingDemotion?.cancel()
-                pendingDemotion = nil
+                // ROUND 3 candidate B: registration only — NO
+                // AVAudioSession call is made in response to a
+                // bridge post. The session was configured once at
+                // attach; WebContent manages it for its own audio
+                // from here (see the ROUND 3 note at the top).
                 configureRemoteCommands()
-                activateAudioSession()
-            } else {
-                // Paused or idle: demote only if the non-playing
-                // state PERSISTS (~1.5s debounce — Build 23; see
-                // scheduleDemotion). The idle report at player mount
-                // is a no-op there because narration is not active.
-                scheduleDemotion()
             }
             updateNowPlaying(body)
         case "clear":
-            // Explicit player unmount: demote immediately, no
-            // debounce, and tell the watch (Build 22 left the watch
-            // Remote showing a stale title after clear).
-            deactivateAudioSession()
+            // Explicit player unmount: clear the Now Playing entry
+            // and tell the watch (Build 22 left the watch Remote
+            // showing a stale title after clear). No session call —
+            // see the ROUND 3 note.
             MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
             lastKnownElapsed = 0
             announceNowPlayingIfChanged(title: "", status: "idle", isPlaying: false)
