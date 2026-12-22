@@ -125,11 +125,16 @@ class WebViewController: UIViewController, WKNavigationDelegate, WKScriptMessage
     /// The link is stored in the App Group and, once the page has
     /// loaded, dispatched into the web view as a
     /// 'faithmap-open-verse' CustomEvent — the same event pattern
-    /// the other bridges use. NOTE: the web app has no book/chapter
-    /// URL parameters today (verified in app/page.tsx and
-    /// app/bible-app.tsx, 2026-12-21), so until the web side consumes
-    /// this event the tap lands on Learn Home, whose Today's Verse
-    /// card shows the same verse for the user's track.
+    /// the other bridges use. The web app consumes the event in
+    /// app/bible-app.tsx (widget-redesign build, 2026-12-22): it
+    /// validates the payload against the book catalog and opens the
+    /// reader on the exact passage (openPassage), and for
+    /// action=listen links it also forwards a startChapter audio
+    /// command, which re-checks Plus server-side before playing.
+    /// The payload is ALSO stashed on window.__fmOpenVerse before
+    /// the event fires: on a cold launch the event can beat the web
+    /// app's listener registration, and the consumer checks the
+    /// stash on mount so a tap is never lost.
     func handleDeepLink(_ url: URL) {
         guard url.scheme == "app.havenmedia.faithmap", url.host == "today" else { return }
         let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
@@ -157,7 +162,7 @@ class WebViewController: UIViewController, WKNavigationDelegate, WKScriptMessage
         guard pageLoaded, let values = SharedVerseStore.consumePendingVerseLink(),
               let data = try? JSONSerialization.data(withJSONObject: values),
               let json = String(data: data, encoding: .utf8) else { return }
-        let js = "window.dispatchEvent(new CustomEvent('faithmap-open-verse', {detail: \(json)}))"
+        let js = "window.__fmOpenVerse=\(json);window.dispatchEvent(new CustomEvent('faithmap-open-verse', {detail: \(json)}))"
         DispatchQueue.main.async {
             self.webView?.evaluateJavaScript(js, completionHandler: nil)
         }
