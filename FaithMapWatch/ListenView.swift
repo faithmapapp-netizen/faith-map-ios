@@ -41,12 +41,13 @@ struct ListenView: View {
                         .font(.headline)
                     Text("No narration is available for today's chapter.")
                         .font(.caption2)
-                        .foregroundColor(.secondary)
+                        .foregroundColor(WatchPalette.secondary)
                         .multilineTextAlignment(.center)
                 }
             }
             .frame(maxWidth: .infinity)
         }
+        .watchPalette()
         .navigationTitle("Listen")
         .task { await refreshPlus() }
     }
@@ -84,7 +85,7 @@ struct ListenView: View {
             } else {
                 Text("Listening will be ready once your iPhone finishes syncing.")
                     .font(.caption2)
-                    .foregroundColor(.secondary)
+                    .foregroundColor(WatchPalette.secondary)
                     .multilineTextAlignment(.center)
             }
         } else {
@@ -101,13 +102,13 @@ struct ListenView: View {
         VStack(spacing: 6) {
             Image(systemName: "crown.fill")
                 .font(.title3)
-                .foregroundColor(Color(red: 185.0 / 255.0, green: 155.0 / 255.0, blue: 86.0 / 255.0))
+                .foregroundColor(WatchPalette.accent)
             Text("Faith Map Plus")
                 .font(.caption)
                 .fontWeight(.semibold)
             Text(detail)
                 .font(.caption2)
-                .foregroundColor(.secondary)
+                .foregroundColor(WatchPalette.secondary)
                 .multilineTextAlignment(.center)
         }
     }

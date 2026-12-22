@@ -14,7 +14,7 @@ struct TodayVerseView: View {
                     Text("Today's Verse")
                         .font(.caption2)
                         .fontWeight(.semibold)
-                        .foregroundColor(Color(red: 185.0 / 255.0, green: 155.0 / 255.0, blue: 86.0 / 255.0))
+                        .foregroundColor(WatchPalette.accent)
                     Text(verse.text)
                         .font(.system(.body, design: .serif))
                     Text(verse.reference)
@@ -22,16 +22,16 @@ struct TodayVerseView: View {
                         .fontWeight(.semibold)
                     Text(verse.translationLabel)
                         .font(.caption2)
-                        .foregroundColor(.secondary)
+                        .foregroundColor(WatchPalette.secondary)
                     if let source = verse.sourceLabel, !source.isEmpty {
                         Text("From \(source)")
                             .font(.caption2)
-                            .foregroundColor(.secondary)
+                            .foregroundColor(WatchPalette.secondary)
                     }
                     if let thought = verse.thought, !thought.isEmpty {
                         Text(thought)
                             .font(.caption)
-                            .foregroundColor(.secondary)
+                            .foregroundColor(WatchPalette.secondary)
                             .padding(.top, 4)
                     }
                 }
@@ -44,11 +44,12 @@ struct TodayVerseView: View {
                         .font(.headline)
                     Text("Today's verse could not be loaded. Your verse is never replaced with another tradition's.")
                         .font(.caption2)
-                        .foregroundColor(.secondary)
+                        .foregroundColor(WatchPalette.secondary)
                         .multilineTextAlignment(.center)
                 }
             }
         }
+        .watchPalette()
         .navigationTitle("Today's Verse")
     }
 }

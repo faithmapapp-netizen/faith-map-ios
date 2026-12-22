@@ -31,7 +31,7 @@ struct RemoteView: View {
                 Text("iPhone Remote")
                     .font(.caption2)
                     .fontWeight(.semibold)
-                    .foregroundColor(Color(red: 185.0 / 255.0, green: 155.0 / 255.0, blue: 86.0 / 255.0))
+                    .foregroundColor(WatchPalette.accent)
 
                 if !link.phoneReachable {
                     disconnected
@@ -39,7 +39,7 @@ struct RemoteView: View {
                     if link.nowPlayingTitle.isEmpty {
                         Text("Nothing is playing on your iPhone.")
                             .font(.caption2)
-                            .foregroundColor(.secondary)
+                            .foregroundColor(WatchPalette.secondary)
                             .multilineTextAlignment(.center)
                     } else {
                         Text(link.nowPlayingTitle)
@@ -48,7 +48,7 @@ struct RemoteView: View {
                             .multilineTextAlignment(.center)
                         Text(link.nowPlayingIsPlaying ? "Playing" : "Paused")
                             .font(.caption2)
-                            .foregroundColor(.secondary)
+                            .foregroundColor(WatchPalette.secondary)
                     }
 
                     HStack(spacing: 10) {
@@ -85,7 +85,7 @@ struct RemoteView: View {
                                 VStack(spacing: 2) {
                                     Text("Continue")
                                         .font(.caption2)
-                                        .foregroundColor(.secondary)
+                                        .foregroundColor(WatchPalette.secondary)
                                     Text(resume.title)
                                         .font(.caption)
                                         .fontWeight(.semibold)
@@ -94,7 +94,7 @@ struct RemoteView: View {
                         } else {
                             Text("Continue listening from your watch is part of Faith Map Plus.")
                                 .font(.caption2)
-                                .foregroundColor(.secondary)
+                                .foregroundColor(WatchPalette.secondary)
                                 .multilineTextAlignment(.center)
                         }
                     }
@@ -102,13 +102,14 @@ struct RemoteView: View {
                     if lastCommandFailed {
                         Text("Your iPhone did not respond. Keep it nearby and try again.")
                             .font(.caption2)
-                            .foregroundColor(.secondary)
+                            .foregroundColor(WatchPalette.secondary)
                             .multilineTextAlignment(.center)
                     }
                 }
             }
             .frame(maxWidth: .infinity)
         }
+        .watchPalette()
         .navigationTitle("Remote")
     }
 
@@ -116,13 +117,13 @@ struct RemoteView: View {
         VStack(spacing: 6) {
             Image(systemName: "iphone.slash")
                 .font(.title2)
-                .foregroundColor(.secondary)
+                .foregroundColor(WatchPalette.secondary)
             Text("iPhone not reachable")
                 .font(.caption)
                 .fontWeight(.semibold)
             Text("The remote controls listening on your iPhone. Bring it nearby and open Faith Map, then try again.")
                 .font(.caption2)
-                .foregroundColor(.secondary)
+                .foregroundColor(WatchPalette.secondary)
                 .multilineTextAlignment(.center)
         }
     }

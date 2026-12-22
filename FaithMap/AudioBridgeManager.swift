@@ -33,7 +33,10 @@ import WebKit
 ///
 /// The session is promoted to .playback ON DEMAND only — when
 /// the web player reports it is actually playing — and demoted
-/// again on pause / stop / clear. The 1.0.1 shell activated a
+/// again on clear, or on a pause / stop that persists ~1.5s
+/// (Build 23 debounce — a transient non-playing report must
+/// never tear the session down under playing audio). The 1.0.1
+/// shell activated a
 /// .playback session at app launch, which seized audio focus on
 /// open: opening Faith Map stopped other apps' audio (Spotify)
 /// and cut in-call audio, and the app claimed Now Playing with
@@ -103,6 +106,20 @@ class AudioBridgeManager: NSObject {
     /// used to translate changePlaybackPosition scrubs into seek
     /// steps (see configureRemoteCommands).
     private var lastKnownElapsed: TimeInterval = 0
+    /// Pending debounced session demotion (Build 23). A non-playing
+    /// 'state' report no longer demotes immediately — see
+    /// scheduleDemotion. Cancelled by any 'playing' report, by the
+    /// explicit 'clear', and by an interruption beginning.
+    private var pendingDemotion: DispatchWorkItem?
+    /// Last (title, status, isPlaying) triple announced to the watch
+    /// via FaithMapNowPlayingDidChange (Build 23). Position-only
+    /// reports (~1/sec during playback) update Now Playing silently
+    /// and must not re-announce: each announcement drives a
+    /// WatchConnectivity context push + live message, and that
+    /// per-second churn is half of the Build 22 stopping defect.
+    private var lastAnnouncedTitle: String?
+    private var lastAnnouncedStatus: String?
+    private var lastAnnouncedIsPlaying: Bool?
 
     func attach(webView: WKWebView) {
         self.webView = webView
@@ -128,6 +145,8 @@ class AudioBridgeManager: NSObject {
               let type = AVAudioSession.InterruptionType(rawValue: typeValue) else { return }
         switch type {
         case .began:
+            pendingDemotion?.cancel()
+            pendingDemotion = nil
             // The system deactivated the session itself. Forget the
             // narration flag and leave the resting category mixable
             // behind it, so a later UI sound doesn't re-seize focus
@@ -194,6 +213,8 @@ class AudioBridgeManager: NSObject {
     /// (e.g. Spotify) gets its resume signal; the session then
     /// returns to the actively-held mixable resting state.
     func deactivateAudioSession() {
+        pendingDemotion?.cancel()
+        pendingDemotion = nil
         guard narrationActive else { return }
         do {
             try AVAudioSession.sharedInstance().setActive(false, options: [.notifyOthersOnDeactivation])
@@ -202,6 +223,54 @@ class AudioBridgeManager: NSObject {
         }
         narrationActive = false
         configureIdleAudioSession()
+    }
+
+    /// Debounced demotion (Build 23 fix for the Build 22 stopping
+    /// defect). Build 22 demoted on ANY non-playing 'state' report:
+    /// one transient element pause during playback (seek/buffering
+    /// reconciliation, system Now Playing bookkeeping) flipped the
+    /// web status, posted isPlaying=false, and this manager tore
+    /// down and re-categorized the shared session (.ambient +
+    /// .mixWithOthers) underneath audio that was still supposed to
+    /// be playing — host-process session manipulation pausing
+    /// WKWebView audio, the WebKit-167788 failure class documented
+    /// above. Narration stopped a few words in, every chapter.
+    ///
+    /// Now: a non-playing report only SCHEDULES demotion ~1.5s out.
+    /// Any 'playing' report in that window cancels it, so a
+    /// transient flap never touches the session. A genuine pause /
+    /// stop / finish still demotes (1.5s later — Spotify's resume
+    /// signal is delayed by that much, nothing more), and the
+    /// explicit 'clear' (player unmount) still demotes immediately.
+    private func scheduleDemotion() {
+        guard narrationActive else { return }
+        pendingDemotion?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            self?.pendingDemotion = nil
+            self?.deactivateAudioSession()
+        }
+        pendingDemotion = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5, execute: work)
+    }
+
+    /// Announce a Now Playing change to WatchSessionManager ONLY
+    /// when title/status/isPlaying actually changed (Build 23).
+    /// The web player posts position ~1/sec during playback; those
+    /// posts still refresh MPNowPlayingInfoCenter (lock-screen
+    /// scrubber stays accurate) but no longer drive per-second
+    /// WatchConnectivity traffic.
+    private func announceNowPlayingIfChanged(title: String, status: String, isPlaying: Bool) {
+        guard title != lastAnnouncedTitle
+                || status != lastAnnouncedStatus
+                || isPlaying != lastAnnouncedIsPlaying else { return }
+        lastAnnouncedTitle = title
+        lastAnnouncedStatus = status
+        lastAnnouncedIsPlaying = isPlaying
+        NotificationCenter.default.post(
+            name: Notification.Name("FaithMapNowPlayingDidChange"),
+            object: nil,
+            userInfo: ["title": title, "isPlaying": isPlaying, "status": status]
+        )
     }
 
     // MARK: - UI sounds (native playback)
@@ -396,18 +465,28 @@ class AudioBridgeManager: NSObject {
             // mount — which must leave the session untouched).
             let isPlaying = (body["isPlaying"] as? Bool) ?? false
             if isPlaying {
+                // Playing again (or still): any pending demotion
+                // from a transient non-playing flap is void.
+                pendingDemotion?.cancel()
+                pendingDemotion = nil
                 configureRemoteCommands()
                 activateAudioSession()
             } else {
-                // Paused or idle = not listening: release the session
-                // so other audio is free again. Resuming re-enters
-                // through the 'playing' report above.
-                deactivateAudioSession()
+                // Paused or idle: demote only if the non-playing
+                // state PERSISTS (~1.5s debounce — Build 23; see
+                // scheduleDemotion). The idle report at player mount
+                // is a no-op there because narration is not active.
+                scheduleDemotion()
             }
             updateNowPlaying(body)
         case "clear":
+            // Explicit player unmount: demote immediately, no
+            // debounce, and tell the watch (Build 22 left the watch
+            // Remote showing a stale title after clear).
             deactivateAudioSession()
             MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
+            lastKnownElapsed = 0
+            announceNowPlayingIfChanged(title: "", status: "idle", isPlaying: false)
         case "uiSound":
             // UI sounds (tap bead, select, quiz and achievement
             // sounds) play natively — see playUISound. sounds.ts
@@ -433,11 +512,7 @@ class AudioBridgeManager: NSObject {
         if status == "idle" {
             MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
             lastKnownElapsed = 0
-            NotificationCenter.default.post(
-                name: Notification.Name("FaithMapNowPlayingDidChange"),
-                object: nil,
-                userInfo: ["title": "", "isPlaying": false, "status": "idle"]
-            )
+            announceNowPlayingIfChanged(title: "", status: "idle", isPlaying: false)
             return
         }
         let isPlaying = (body["isPlaying"] as? Bool) ?? false
@@ -463,11 +538,9 @@ class AudioBridgeManager: NSObject {
         lastKnownElapsed = currentTime
         // Let the watch's Remote screen mirror the phone session
         // (WatchSessionManager observes this; the bridge itself has
-        // no WatchConnectivity dependency).
-        NotificationCenter.default.post(
-            name: Notification.Name("FaithMapNowPlayingDidChange"),
-            object: nil,
-            userInfo: ["title": title, "isPlaying": isPlaying, "status": status]
-        )
+        // no WatchConnectivity dependency) — but only on an actual
+        // title/status/isPlaying change, never on the ~1/sec
+        // position posts (Build 23).
+        announceNowPlayingIfChanged(title: title, status: status, isPlaying: isPlaying)
     }
 }

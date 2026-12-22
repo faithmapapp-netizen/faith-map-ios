@@ -67,8 +67,16 @@ class WatchSessionManager: NSObject {
     }
 
     @objc private func handleNowPlayingChanged(_ notification: Notification) {
-        nowPlayingTitle = (notification.userInfo?["title"] as? String) ?? ""
-        nowPlayingIsPlaying = (notification.userInfo?["isPlaying"] as? Bool) ?? false
+        let title = (notification.userInfo?["title"] as? String) ?? ""
+        let isPlaying = (notification.userInfo?["isPlaying"] as? Bool) ?? false
+        // Build 23 belt-and-braces: AudioBridgeManager now announces
+        // only real title/status changes, but never push identical
+        // Now Playing state to the watch twice — each push is a
+        // context update + live message, and per-second duplicates
+        // were half of the Build 22 stopping defect.
+        guard title != nowPlayingTitle || isPlaying != nowPlayingIsPlaying else { return }
+        nowPlayingTitle = title
+        nowPlayingIsPlaying = isPlaying
         syncContext()
         // Also try an immediate message so an open Remote screen on
         // the watch updates without waiting for a context delivery.
