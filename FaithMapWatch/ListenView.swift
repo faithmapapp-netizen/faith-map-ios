@@ -1,32 +1,53 @@
 import SwiftUI
 
-/// Listen: play the verse's CHAPTER audio on the watch.
+/// Listen: start the verse's CHAPTER playing on the iPhone.
 ///
-/// Honest labeling: narration is chapter-granular, so the button
-/// reads "Listen to <Book> <Chapter>" — never "play the verse".
+/// Honest labeling: narration is chapter-granular, so the screen
+/// reads "Listen to <Book> <Chapter>" — never "play the verse" —
+/// and the button says where the sound comes out: the phone.
 ///
-/// Entitlement (Michael's ruling, Dec 21, 2026 — the gate is
-/// entitlement-based, not endpoint-based):
+/// How a start travels (Build 25): WatchLink.sendStartChapter ->
+/// phone WatchSessionManager -> AudioBridgeManager's dedicated
+/// start entry point -> a 'faithmap-audio-command' event in the
+/// web app, which navigates to the chapter and starts it through
+/// the player's normal authorized path. On success this screen
+/// switches to the Remote page, which mirrors the phone session.
+///
+/// Entitlement (Michael's ruling, Dec 21, 2026 — enforced in
+/// depth, never by hiding UI alone):
 /// - The daily verse TEXT is free for everyone, everywhere:
 ///   the Today's Verse screen, the widgets, the complications.
 /// - Narration STARTED from the watch is a Faith Map Plus
-///   feature, full stop. Only a confirmed Plus user (live
-///   /api/plus-status check below) streams on the watch.
-///   Everyone else — free accounts and guests — gets the Plus
-///   upgrade prompt on this screen.
-/// - A free user is NEVER routed from here to the phone player:
-///   the phone app's own 1/day listen taste cannot be triggered
-///   from the watch. (The taste itself is unchanged inside the
-///   phone app; it simply cannot be started from the wrist.)
+///   feature, full stop. This screen shows its start button only
+///   after a live /api/plus-status check confirms Plus (below);
+///   everyone else — free accounts and guests — gets the Plus
+///   upgrade prompt here.
+/// - The phone enforces it again, independently: the web app
+///   re-checks Plus server-side when the start command arrives
+///   and refuses non-Plus before anything plays. A free user is
+///   NEVER routed from here into the phone player's free daily
+///   taste — the taste can only be spent inside the phone app
+///   itself, never from the wrist.
 /// - Remote-controlling a session the PHONE already started
 ///   (pause, skip, rewind — the Remote screen) is control, not
 ///   a new listen, and stays free for all tiers.
+///
+/// Build 25 also closed the hand-off this screen always depended
+/// on: the web app now posts its session (sign-in state, Plus
+/// state, Firebase token) to the shell's watchBridge handler, so
+/// the token and entitlement this gate reads actually arrive.
+/// (In Builds 22–24 nothing posted it, the watch always read
+/// signed-out, and this screen could only ever show the guest
+/// prompt — the "no button" state Michael reported.)
 struct ListenView: View {
     @EnvironmentObject var store: WatchStore
     @EnvironmentObject var link: WatchLink
-    @StateObject private var player = ChapterPlayer()
+    /// The watch app's page selection (Verse 0 · Listen 1 ·
+    /// Remote 2): a successful start hands over to the Remote.
+    @Binding var tabSelection: Int
     @State private var plusConfirmed: Bool?
     @State private var checking = false
+    @State private var startFailed = false
 
     var body: some View {
         ScrollView {
@@ -63,30 +84,24 @@ struct ListenView: View {
         } else if checking || plusConfirmed == nil {
             ProgressView()
         } else if plusConfirmed == true {
-            if let urlString = verse.audioUrl, let url = URL(string: urlString) {
+            if link.phoneReachable {
                 Button {
-                    if player.currentTitle == verse.chapterLabel {
-                        player.toggle()
-                    } else {
-                        player.play(url: url, title: verse.chapterLabel)
-                    }
+                    startOnPhone(verse: verse)
                 } label: {
-                    Label(player.isPlaying ? "Pause" : "Play", systemImage: player.isPlaying ? "pause.fill" : "play.fill")
+                    Label("Play on iPhone", systemImage: "play.fill")
                 }
-                HStack(spacing: 12) {
-                    Button { player.seek(by: -15) } label: {
-                        Image(systemName: "gobackward.15")
-                    }
-                    Button { player.seek(by: 15) } label: {
-                        Image(systemName: "goforward.15")
-                    }
-                }
-                .font(.title3)
-            } else {
-                Text("Listening will be ready once your iPhone finishes syncing.")
+                Text("Starts the chapter on your iPhone. Control it from the Remote screen.")
                     .font(.caption2)
                     .foregroundColor(WatchPalette.secondary)
                     .multilineTextAlignment(.center)
+                if startFailed {
+                    Text("Your iPhone did not respond. Keep it nearby and try again.")
+                        .font(.caption2)
+                        .foregroundColor(WatchPalette.secondary)
+                        .multilineTextAlignment(.center)
+                }
+            } else {
+                disconnected
             }
         } else {
             // Signed-in free: Plus upgrade prompt. NOT a route to
@@ -96,8 +111,35 @@ struct ListenView: View {
         }
     }
 
+    private var disconnected: some View {
+        VStack(spacing: 6) {
+            Image(systemName: "iphone.slash")
+                .font(.title2)
+                .foregroundColor(WatchPalette.secondary)
+            Text("iPhone not reachable")
+                .font(.caption)
+                .fontWeight(.semibold)
+            Text("Listening starts on your iPhone. Bring it nearby and open Faith Map, then try again.")
+                .font(.caption2)
+                .foregroundColor(WatchPalette.secondary)
+                .multilineTextAlignment(.center)
+        }
+    }
+
+    /// Send the start request to the phone. On success, hand
+    /// over to the Remote page: the chapter is starting on the
+    /// phone, and the Remote mirrors and controls that session.
+    private func startOnPhone(verse: WatchTodayPayload.Verse) {
+        if link.sendStartChapter(bookId: verse.bookId, chapter: verse.chapter) {
+            startFailed = false
+            tabSelection = 2
+        } else {
+            startFailed = true
+        }
+    }
+
     /// The Plus upgrade prompt shown to every non-Plus user who
-    /// taps Listen. Informational only: no checkout on the watch.
+    /// opens Listen. Informational only: no checkout on the watch.
     private func plusPrompt(_ detail: String) -> some View {
         VStack(spacing: 6) {
             Image(systemName: "crown.fill")

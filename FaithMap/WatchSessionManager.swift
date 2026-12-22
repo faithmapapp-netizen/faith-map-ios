@@ -140,10 +140,26 @@ extension WatchSessionManager: WCSessionDelegate {
 
     private func handleWatchMessage(_ message: [String: Any]) {
         if let action = message["command"] as? String {
-            // Remote transport from the watch: forward through the
-            // audio bridge's existing dispatch path (the web
-            // player's single authorized play path meters it).
-            AudioBridgeManager.shared.sendAudioCommand(action)
+            if action == "startChapter" {
+                // Watch Listen: start today's chapter on the PHONE.
+                // This is a start, not transport, and it carries a
+                // payload, so it takes the bridge's dedicated,
+                // shape-validated entry point — never the plain
+                // transport relay. Entitlement is enforced in the
+                // web app at command time (fresh /api/plus-status
+                // check; non-Plus is refused before anything plays
+                // and the free daily taste is never touched).
+                if let bookId = message["bookId"] as? String,
+                   let chapter = message["chapter"] as? Int {
+                    AudioBridgeManager.shared.sendStartChapterCommand(bookId: bookId, chapter: chapter)
+                }
+            } else {
+                // Remote transport from the watch: forward through
+                // the audio bridge's existing dispatch path (the
+                // web player's single authorized play path meters
+                // it).
+                AudioBridgeManager.shared.sendAudioCommand(action)
+            }
         }
         if (message["requestContext"] as? Bool) == true {
             syncContext()

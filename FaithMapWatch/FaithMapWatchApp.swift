@@ -48,21 +48,28 @@ extension View {
 
 /// Faith Map for Apple Watch (Moments build, 2026-12-21).
 ///
-/// Three screens: Today's Verse (read), Listen (the verse's chapter,
-/// Plus-gated on-watch), Remote (drive the phone session).
+/// Three screens: Today's Verse (read), Listen (start the verse's
+/// chapter on the phone, Plus-only), Remote (drive the phone
+/// session).
 /// No sign-in UI, no purchases — identity and entitlement arrive
 /// from the phone over WatchConnectivity (WatchLink).
 @main
 struct FaithMapWatchApp: App {
     @StateObject private var link = WatchLink()
     @StateObject private var store = WatchStore()
+    /// Page selection (Verse 0 · Listen 1 · Remote 2) — Listen
+    /// moves the user to the Remote after a successful start.
+    @State private var tabSelection = 0
 
     var body: some Scene {
         WindowGroup {
-            TabView {
+            TabView(selection: $tabSelection) {
                 TodayVerseView()
-                ListenView()
+                    .tag(0)
+                ListenView(tabSelection: $tabSelection)
+                    .tag(1)
                 RemoteView()
+                    .tag(2)
             }
             .tabViewStyle(.verticalPage)
             .environmentObject(link)

@@ -52,6 +52,31 @@ final class WatchLink: NSObject, ObservableObject {
         return true
     }
 
+    /// Listen screen: ask the PHONE to start today's chapter
+    /// (the chapter today's verse comes from) playing in the app.
+    /// The payload is the verse's bookId + chapter from
+    /// /api/watch/today. The phone relays it through the audio
+    /// bridge's dedicated start entry point, and the web app
+    /// enforces the Plus-only rule for watch-initiated narration
+    /// at command time — this send is a request, never a bypass.
+    /// Returns false when the phone is unreachable.
+    @discardableResult
+    func sendStartChapter(bookId: String, chapter: Int) -> Bool {
+        guard WCSession.isSupported() else { return false }
+        let session = WCSession.default
+        guard session.activationState == .activated, session.isReachable else {
+            phoneReachable = false
+            return false
+        }
+        session.sendMessage(
+            ["command": "startChapter", "bookId": bookId, "chapter": chapter],
+            replyHandler: nil
+        ) { [weak self] _ in
+            DispatchQueue.main.async { self?.phoneReachable = false }
+        }
+        return true
+    }
+
     private func apply(context: [String: Any]) {
         DispatchQueue.main.async {
             if let track = context["track"] as? String,

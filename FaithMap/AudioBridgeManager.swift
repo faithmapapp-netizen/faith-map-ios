@@ -341,6 +341,42 @@ class AudioBridgeManager: NSObject {
         sendCommand(action)
     }
 
+    /// Watch Listen (Build 25): start a specific chapter — today's
+    /// verse's chapter — playing in the web app, on the phone.
+    ///
+    /// Deliberately NOT part of relayableActions: this command
+    /// carries a payload (bookId + chapter from the watch's
+    /// /api/watch/today response), so it gets its own entry point
+    /// with shape validation, and the event detail is built with
+    /// JSONSerialization rather than string interpolation.
+    ///
+    /// This bridge is transport only. The entitlement decision —
+    /// watch-initiated narration is Plus-only (owner ruling,
+    /// Dec 21, 2026) — is enforced in the web app when the command
+    /// lands: it re-checks /api/plus-status server-side at command
+    /// time and refuses non-Plus before navigating or arming
+    /// autoplay, so the phone's free daily listen taste can never
+    /// be spent from the wrist. A refused command is a silent
+    /// no-op here and in the page.
+    func sendStartChapterCommand(bookId: String, chapter: Int) {
+        // bookIds are our own endpoint's id space: lowercase slugs
+        // (letters, digits, hyphens), bounded length; chapters are
+        // small positive integers. Anything else is not a command
+        // this bridge will carry.
+        let allowed = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyz0123456789-")
+        guard !bookId.isEmpty, bookId.count <= 40,
+              bookId.unicodeScalars.allSatisfy(allowed.contains),
+              (1...200).contains(chapter) else { return }
+        configureRemoteCommands()
+        let detail: [String: Any] = ["action": "startChapter", "bookId": bookId, "chapter": chapter]
+        guard let data = try? JSONSerialization.data(withJSONObject: detail),
+              let json = String(data: data, encoding: .utf8) else { return }
+        let js = "window.dispatchEvent(new CustomEvent('faithmap-audio-command', {detail: \(json)}))"
+        DispatchQueue.main.async {
+            self.webView?.evaluateJavaScript(js, completionHandler: nil)
+        }
+    }
+
     private func sendCommand(_ action: String) {
         // Action strings are fixed literals from configureRemoteCommands,
         // so interpolating one into the event detail is safe.
