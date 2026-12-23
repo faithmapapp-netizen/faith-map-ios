@@ -51,6 +51,15 @@ class WebViewController: UIViewController, WKNavigationDelegate, WKScriptMessage
         // No web code posts this yet; the handler is the native half
         // of the hand-off (see WatchSessionManager's gap note).
         config.userContentController.add(self, name: "watchBridge")
+        // Feature-announcement push bridge (Build 27) — the web app
+        // asks the shell to register for APNs remote notifications
+        // via window.webkit.messageHandlers.push.postMessage(
+        // {action: 'register' | 'getToken'}); the shell answers with
+        // 'faithmap-push' token events and routes announcement taps
+        // in as 'faithmap-announcement' events. See PushBridge in
+        // AppDelegate.swift. The local 'notifications' bridge above
+        // (on-device reminders) is a separate path, unchanged.
+        config.userContentController.add(self, name: "push")
         // Qibla compass bridge (Build 18) — the web compass calls
         // window.FaithMapNative.startHeading()/stopHeading() directly
         // (feature-detected function calls, not postMessage), so a
@@ -75,6 +84,7 @@ class WebViewController: UIViewController, WKNavigationDelegate, WKScriptMessage
             StoreKitManager.shared.attach(webView: webView)
         }
         NotificationManager.shared.attach(webView: webView)
+        PushBridge.shared.attach(webView: webView)
         AudioBridgeManager.shared.attach(webView: webView)
         WatchSessionManager.shared.activate()
         ReviewManager.shared.attach(webView: webView)
@@ -188,6 +198,8 @@ class WebViewController: UIViewController, WKNavigationDelegate, WKScriptMessage
             ReviewManager.shared.handleJSMessage(body)
         } else if message.name == "heading" {
             HeadingManager.shared.handleJSMessage(body)
+        } else if message.name == "push" {
+            PushBridge.shared.handleJSMessage(body)
         } else if message.name == "watchBridge" {
             if body["action"] as? String == "session" {
                 WatchSessionManager.shared.updateWebSession(
@@ -389,6 +401,9 @@ class WebViewController: UIViewController, WKNavigationDelegate, WKScriptMessage
             pageLoaded = true
             syncSharedTrackFromWeb()
             dispatchPendingVerseLinkIfNeeded()
+            // A cold launch from an announcement tap: deliver the
+            // held deep link now that the page can consume it.
+            PushBridge.shared.dispatchPendingTapIfNeeded()
         }
     }
 

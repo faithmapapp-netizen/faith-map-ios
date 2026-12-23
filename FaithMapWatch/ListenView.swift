@@ -50,26 +50,28 @@ struct ListenView: View {
     @State private var startFailed = false
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 8) {
-                if let verse = store.payload?.verse, verse.hasAudio == true {
-                    Text("Listen to \(verse.chapterLabel)")
-                        .font(.headline)
-                        .multilineTextAlignment(.center)
-                    content(for: verse)
-                } else {
-                    Text("Faith Map")
-                        .font(.headline)
-                    Text("No narration is available for today's chapter.")
-                        .font(.caption2)
-                        .foregroundColor(WatchPalette.secondary)
-                        .multilineTextAlignment(.center)
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 8) {
+                    if let verse = store.payload?.verse, verse.hasAudio == true {
+                        Text("Listen to \(verse.chapterLabel)")
+                            .font(.headline)
+                            .multilineTextAlignment(.center)
+                        content(for: verse)
+                    } else {
+                        Text("Faith Map")
+                            .font(.headline)
+                        Text("No narration is available for today's chapter.")
+                            .font(.caption2)
+                            .foregroundColor(WatchPalette.secondary)
+                            .multilineTextAlignment(.center)
+                    }
                 }
+                .frame(maxWidth: .infinity)
             }
-            .frame(maxWidth: .infinity)
+            .watchPalette()
+            .navigationTitle("Listen")
         }
-        .watchPalette()
-        .navigationTitle("Listen")
         .task { await refreshPlus() }
     }
 
@@ -94,6 +96,29 @@ struct ListenView: View {
                     .font(.caption2)
                     .foregroundColor(WatchPalette.secondary)
                     .multilineTextAlignment(.center)
+                // Build 27 picker: any chapter or story from the
+                // user's own track, not just today's verse chapter.
+                // The catalog rides the /api/watch/today payload
+                // (signed-in only, metadata only — no audio
+                // locators). Starting from a picker goes through
+                // the same phone-side Plus enforcement as the
+                // button above; this UI is shown only in the Plus
+                // branch, and the web app re-checks at command
+                // time regardless.
+                if let catalog = store.payload?.catalog {
+                    NavigationLink {
+                        ChapterPickerView(tabSelection: $tabSelection)
+                    } label: {
+                        Label("Choose a chapter", systemImage: "list.bullet")
+                    }
+                    if !catalog.stories.isEmpty {
+                        NavigationLink {
+                            StoryPickerView(tabSelection: $tabSelection)
+                        } label: {
+                            Label("Choose a story", systemImage: "book.pages")
+                        }
+                    }
+                }
                 if startFailed {
                     Text("Your iPhone did not respond. Keep it nearby and try again.")
                         .font(.caption2)
@@ -163,5 +188,123 @@ struct ListenView: View {
         checking = true
         plusConfirmed = await WatchTodayClient.plusStatus(idToken: token)
         checking = false
+    }
+}
+
+/// Chapter picker (Build 27): the user's track's books, from the
+/// payload catalog, then that book's chapters. A chapter tap sends
+/// the SAME startChapter command the Listen button uses — the
+/// phone starts it through the player's authorized path after its
+/// fresh Plus re-check — and on success this hands over to the
+/// Remote page, exactly like a Listen-button start.
+struct ChapterPickerView: View {
+    @EnvironmentObject var store: WatchStore
+    @Binding var tabSelection: Int
+
+    var body: some View {
+        ScrollView {
+            LazyVStack(spacing: 8) {
+                if let books = store.payload?.catalog?.books, !books.isEmpty {
+                    ForEach(books, id: \.id) { book in
+                        NavigationLink {
+                            ChapterListView(book: book, tabSelection: $tabSelection)
+                        } label: {
+                            Text(book.name)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                    }
+                } else {
+                    Text("Open Faith Map on your iPhone to load your library.")
+                        .font(.caption2)
+                        .foregroundColor(WatchPalette.secondary)
+                        .multilineTextAlignment(.center)
+                }
+            }
+            .frame(maxWidth: .infinity)
+        }
+        .watchPalette()
+        .navigationTitle("Chapters")
+    }
+}
+
+/// One book's chapter list (Build 27). Chapter counts come from
+/// the catalog; a tap starts that chapter on the phone.
+struct ChapterListView: View {
+    @EnvironmentObject var link: WatchLink
+    let book: WatchTodayPayload.Catalog.Book
+    @Binding var tabSelection: Int
+    @State private var startFailed = false
+
+    var body: some View {
+        ScrollView {
+            LazyVStack(spacing: 8) {
+                if startFailed {
+                    Text("Your iPhone did not respond. Keep it nearby and try again.")
+                        .font(.caption2)
+                        .foregroundColor(WatchPalette.secondary)
+                        .multilineTextAlignment(.center)
+                }
+                if book.chapters >= 1 {
+                    ForEach(1...book.chapters, id: \.self) { chapter in
+                        Button("Chapter \(chapter)") {
+                            if link.sendStartChapter(bookId: book.id, chapter: chapter) {
+                                startFailed = false
+                                tabSelection = 2
+                            } else {
+                                startFailed = true
+                            }
+                        }
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity)
+        }
+        .watchPalette()
+        .navigationTitle(book.name)
+    }
+}
+
+/// Story picker (Build 27): the user's track's stories, from the
+/// payload catalog. A story tap sends the startStory command; the
+/// phone starts the story through StoryReader's authorized path
+/// after its fresh Plus re-check, and on success this hands over
+/// to the Remote page.
+struct StoryPickerView: View {
+    @EnvironmentObject var store: WatchStore
+    @EnvironmentObject var link: WatchLink
+    @Binding var tabSelection: Int
+    @State private var startFailed = false
+
+    var body: some View {
+        ScrollView {
+            LazyVStack(spacing: 8) {
+                if startFailed {
+                    Text("Your iPhone did not respond. Keep it nearby and try again.")
+                        .font(.caption2)
+                        .foregroundColor(WatchPalette.secondary)
+                        .multilineTextAlignment(.center)
+                }
+                if let stories = store.payload?.catalog?.stories, !stories.isEmpty {
+                    ForEach(stories, id: \.id) { story in
+                        Button(story.title) {
+                            if link.sendStartStory(storyId: story.id) {
+                                startFailed = false
+                                tabSelection = 2
+                            } else {
+                                startFailed = true
+                            }
+                        }
+                    }
+                } else {
+                    Text("Open Faith Map on your iPhone to load stories.")
+                        .font(.caption2)
+                        .foregroundColor(WatchPalette.secondary)
+                        .multilineTextAlignment(.center)
+                }
+            }
+            .frame(maxWidth: .infinity)
+        }
+        .watchPalette()
+        .navigationTitle("Stories")
     }
 }

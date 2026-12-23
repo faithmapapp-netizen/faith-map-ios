@@ -77,6 +77,32 @@ final class WatchLink: NSObject, ObservableObject {
         return true
     }
 
+    /// Story picker (Build 27): ask the PHONE to start a story
+    /// playing in the app. Mirrors sendStartChapter exactly — the
+    /// payload is a story id from the /api/watch/today catalog;
+    /// the phone relays it through the audio bridge's dedicated
+    /// story entry point, and the web app enforces the Plus-only
+    /// rule for watch-initiated narration at command time (fresh
+    /// /api/plus-status re-check; non-Plus refused silently, the
+    /// free daily taste never touched from the wrist). Returns
+    /// false when the phone is unreachable.
+    @discardableResult
+    func sendStartStory(storyId: String) -> Bool {
+        guard WCSession.isSupported() else { return false }
+        let session = WCSession.default
+        guard session.activationState == .activated, session.isReachable else {
+            phoneReachable = false
+            return false
+        }
+        session.sendMessage(
+            ["command": "startStory", "storyId": storyId],
+            replyHandler: nil
+        ) { [weak self] _ in
+            DispatchQueue.main.async { self?.phoneReachable = false }
+        }
+        return true
+    }
+
     private func apply(context: [String: Any]) {
         DispatchQueue.main.async {
             if let track = context["track"] as? String,

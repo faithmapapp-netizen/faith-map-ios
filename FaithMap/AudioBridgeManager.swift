@@ -377,6 +377,37 @@ class AudioBridgeManager: NSObject {
         }
     }
 
+    /// Watch story picker (Build 27): start a specific story
+    /// playing in the web app, on the phone. The mirror of
+    /// sendStartChapterCommand for the story surface: a dedicated
+    /// entry point (NOT part of relayableActions), the story id
+    /// shape-validated natively, the event detail built with
+    /// JSONSerialization rather than string interpolation.
+    ///
+    /// Transport only, exactly like the chapter start: the web
+    /// app's story path re-checks Plus server-side at command
+    /// time and refuses non-Plus silently before anything plays,
+    /// so a watch-initiated start can never spend the phone's
+    /// free daily listen taste. The Build 24 configure-once
+    /// audio-session behavior is untouched — this method makes
+    /// no AVAudioSession call, like every other dispatch here.
+    func sendStartStoryCommand(storyId: String) {
+        // Story ids are our own catalog's id space: lowercase
+        // slugs (letters, digits, hyphens), bounded length.
+        // Anything else is not a command this bridge will carry.
+        let allowed = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyz0123456789-")
+        guard !storyId.isEmpty, storyId.count <= 64,
+              storyId.unicodeScalars.allSatisfy(allowed.contains) else { return }
+        configureRemoteCommands()
+        let detail: [String: Any] = ["action": "startStory", "storyId": storyId]
+        guard let data = try? JSONSerialization.data(withJSONObject: detail),
+              let json = String(data: data, encoding: .utf8) else { return }
+        let js = "window.dispatchEvent(new CustomEvent('faithmap-audio-command', {detail: \(json)}))"
+        DispatchQueue.main.async {
+            self.webView?.evaluateJavaScript(js, completionHandler: nil)
+        }
+    }
+
     private func sendCommand(_ action: String) {
         // Action strings are fixed literals from configureRemoteCommands,
         // so interpolating one into the event detail is safe.

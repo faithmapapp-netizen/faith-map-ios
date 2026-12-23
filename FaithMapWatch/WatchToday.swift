@@ -53,6 +53,28 @@ struct WatchTodayPayload: Codable {
         let text: String?
     }
 
+    /// Picker catalog (Build 27): the track's book list with
+    /// chapter counts, plus the track's story list. Metadata only
+    /// — ids, display names, counts. It NEVER carries audio
+    /// locators; starting anything from the wrist still goes
+    /// through the phone's authorized path with its fresh
+    /// server-side Plus re-check. Present only on signed-in
+    /// responses (same gate as resume/progress); older payloads
+    /// and guest responses simply have no catalog.
+    struct Catalog: Codable {
+        struct Book: Codable {
+            let id: String
+            let name: String
+            let chapters: Int
+        }
+        struct Story: Codable {
+            let id: String
+            let title: String
+        }
+        let books: [Book]
+        let stories: [Story]
+    }
+
     let date: String
     let track: String
     let signedIn: Bool
@@ -60,6 +82,7 @@ struct WatchTodayPayload: Codable {
     let resume: Resume?
     let progress: Progress?
     let prayer: Prayer?
+    let catalog: Catalog?
 }
 
 enum WatchTodayClient {

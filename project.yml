@@ -26,6 +26,7 @@ targets:
     entitlements:
       path: FaithMap/FaithMap.entitlements
       properties:
+        aps-environment: development
         com.apple.security.application-groups:
           - group.app.havenmedia.faithmap
     settings:

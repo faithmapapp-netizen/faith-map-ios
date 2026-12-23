@@ -153,6 +153,19 @@ extension WatchSessionManager: WCSessionDelegate {
                    let chapter = message["chapter"] as? Int {
                     AudioBridgeManager.shared.sendStartChapterCommand(bookId: bookId, chapter: chapter)
                 }
+            } else if action == "startStory" {
+                // Watch story picker (Build 27): start a story on
+                // the PHONE. Same discipline as startChapter — a
+                // start, not transport; it carries a payload (a
+                // story id from the watch catalog), so it takes the
+                // bridge's dedicated, shape-validated story entry
+                // point. Entitlement is enforced in the web app at
+                // command time (fresh /api/plus-status check;
+                // non-Plus refused before anything plays, the free
+                // daily taste never touched from the wrist).
+                if let storyId = message["storyId"] as? String {
+                    AudioBridgeManager.shared.sendStartStoryCommand(storyId: storyId)
+                }
             } else {
                 // Remote transport from the watch: forward through
                 // the audio bridge's existing dispatch path (the
